@@ -229,13 +229,33 @@ sealed class MorandiToggle : Control
     public MorandiToggle(bool mini = false)
     {
         _mini = mini;
-        Size = new Size(46, 22);
+        Size = new Size(48, 26);
         Cursor = Cursors.Hand;
         TabStop = !mini;
         SetStyle(ControlStyles.Selectable, !mini);
-        SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+        SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw | ControlStyles.SupportsTransparentBackColor, true);
+        BackColor = Color.Transparent;
         _timer = new System.Windows.Forms.Timer { Interval = 16 };
         _timer.Tick += (_, _) => Step();
+        UpdateRegion();
+    }
+
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        UpdateRegion();
+    }
+
+    protected override void OnResize(EventArgs e)
+    {
+        base.OnResize(e);
+        UpdateRegion();
+    }
+
+    protected override void OnDpiChangedAfterParent(EventArgs e)
+    {
+        base.OnDpiChangedAfterParent(e);
+        UpdateRegion();
     }
 
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
@@ -302,70 +322,27 @@ sealed class MorandiToggle : Control
         base.OnMouseLeave(e);
     }
 
-    protected override void OnPaint(PaintEventArgs e)
+    protected override void OnPaintBackground(PaintEventArgs e)
     {
-        var g = e.Graphics;
-        g.SmoothingMode = SmoothingMode.AntiAlias;
-        g.CompositingQuality = CompositingQuality.HighQuality;
-        PaintBackdrop(g);
-
-        float unit = Math.Max(1F, DeviceDpi / 96F);
-        float trackW = Math.Min(44F * unit, Math.Max(8F, Width - 2F));
-        float trackH = Math.Min(22F * unit, Math.Max(8F, Height - 2F));
-        var bounds = new RectangleF((Width - trackW) / 2F, (Height - trackH) / 2F, trackW, trackH);
-        PaintSmooth(g, bounds);
-    }
-
-    void PaintSmooth(Graphics destination, RectangleF bounds)
-    {
-        const int scale = 4;
-        int lw = Math.Max(1, (int)Math.Round(bounds.Width));
-        int lh = Math.Max(1, (int)Math.Round(bounds.Height));
-        using var low = new Bitmap(lw, lh, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
-        using (var sample = Graphics.FromImage(low))
+        var art = FindArt();
+        if (art != null && IsHandleCreated && art.IsHandleCreated && art.Width > 1 && art.Height > 1)
         {
-            var art = FindArt();
-            if (art == null || !IsHandleCreated || !art.IsHandleCreated)
-                sample.Clear(Palette.Card);
-            else
+            var origin = art.PointToClient(PointToScreen(Point.Empty));
+            var backdrop = art.Backdrop();
+            var src = new Rectangle(origin, Size);
+            var visible = Rectangle.Intersect(src, new Rectangle(Point.Empty, backdrop.Size));
+            if (visible.Width > 0 && visible.Height > 0)
             {
-                var origin = art.PointToClient(PointToScreen(new Point((int)Math.Round(bounds.X), (int)Math.Round(bounds.Y))));
-                art.CopyBackdrop(sample, origin, low.Size);
+                var dest = new Rectangle(visible.X - src.X, visible.Y - src.Y, visible.Width, visible.Height);
+                e.Graphics.DrawImage(backdrop, dest, visible, GraphicsUnit.Pixel);
+                return;
             }
         }
 
-        int w = lw * scale;
-        int h = lh * scale;
-        using var bmp = new Bitmap(w, h, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
-        using (var canvas = Graphics.FromImage(bmp))
-        {
-            canvas.InterpolationMode = InterpolationMode.HighQualityBicubic;
-            canvas.PixelOffsetMode = PixelOffsetMode.HighQuality;
-            canvas.DrawImage(low, new Rectangle(0, 0, w, h));
-            canvas.SmoothingMode = SmoothingMode.AntiAlias;
-            canvas.CompositingQuality = CompositingQuality.HighQuality;
-
-            var track = new RectangleF(scale, scale, w - scale * 2F, h - scale * 2F);
-            Color from = _hover ? Palette.ToggleOffHover : Palette.ToggleOff;
-            Color to = _hover && !_mini ? Palette.ToggleOnHover : Palette.Mint;
-            using var brush = new SolidBrush(Lerp(from, to, _position));
-            using (var path = Capsule(track))
-                canvas.FillPath(brush, path);
-
-            float pad = track.Height * 0.16F;
-            float thumb = track.Height - pad * 2F;
-            float travel = Math.Max(0F, track.Width - thumb - pad * 2F);
-            using var thumbBrush = new SolidBrush(Palette.ToggleThumb);
-            canvas.FillEllipse(thumbBrush, track.X + pad + travel * _position, track.Y + pad, thumb, thumb);
-        }
-
-        var interpolation = destination.InterpolationMode;
-        var pixelOffset = destination.PixelOffsetMode;
-        destination.InterpolationMode = InterpolationMode.HighQualityBicubic;
-        destination.PixelOffsetMode = PixelOffsetMode.HighQuality;
-        destination.DrawImage(bmp, new RectangleF((int)Math.Round(bounds.X), (int)Math.Round(bounds.Y), lw, lh));
-        destination.InterpolationMode = interpolation;
-        destination.PixelOffsetMode = pixelOffset;
+        var color = Parent?.BackColor ?? Palette.Card;
+        if (color.A == 0)
+            color = Palette.Card;
+        e.Graphics.Clear(color);
     }
 
     ArtPanel? FindArt()
@@ -379,17 +356,78 @@ sealed class MorandiToggle : Control
         return null;
     }
 
-    void PaintBackdrop(Graphics graphics)
+    protected override void OnPaint(PaintEventArgs e)
     {
-        var art = FindArt();
-        if (art == null || !IsHandleCreated || !art.IsHandleCreated)
-        {
-            graphics.Clear(Palette.Card);
+        var g = e.Graphics;
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+        g.CompositingQuality = CompositingQuality.HighQuality;
+
+        var track = TrackBounds();
+        if (track.Width < 2F || track.Height < 2F)
             return;
+
+        Color off = _hover ? Color.FromArgb(0xD2, 0xCB, 0xC2) : Color.FromArgb(0xE7, 0xE2, 0xDA);
+        Color on = _hover && !_mini ? Palette.ToggleOnHover : Palette.Mint;
+        var trackColor = Lerp(off, on, _position);
+        using var path = Capsule(track);
+        using (var fill = new LinearGradientBrush(track, Shade(trackColor, 0.78F), Shade(trackColor, 1.05F), LinearGradientMode.Vertical))
+            g.FillPath(fill, path);
+
+        var state = g.Save();
+        g.SetClip(path);
+        var recess = new RectangleF(track.X, track.Y, track.Width, track.Height * 0.55F);
+        using (var inner = new LinearGradientBrush(recess, Color.FromArgb(70, 30, 24, 16), Color.FromArgb(0, 30, 24, 16), LinearGradientMode.Vertical))
+            g.FillRectangle(inner, recess);
+        g.Restore(state);
+
+        float inset = Math.Max(2F, track.Height * 0.12F);
+        float diameter = track.Height - inset * 2F;
+        float travel = Math.Max(0F, track.Width - diameter - inset * 2F);
+        var knob = new RectangleF(track.X + inset + travel * _position, track.Y + inset, diameter, diameter);
+
+        state = g.Save();
+        g.SetClip(path);
+        using (var soft = new SolidBrush(Color.FromArgb(110, 36, 28, 18)))
+            g.FillEllipse(soft, knob.X + 0.4F, knob.Y + 1.8F, knob.Width, knob.Height);
+        g.Restore(state);
+        PaintKnob(g, knob);
+    }
+
+    static void PaintKnob(Graphics g, RectangleF knob)
+    {
+        using (var body = new LinearGradientBrush(knob, Color.FromArgb(0xFF, 0xFF, 0xFF), Color.FromArgb(0xE6, 0xDF, 0xD6), LinearGradientMode.Vertical))
+            g.FillEllipse(body, knob);
+
+        var gloss = new RectangleF(knob.X + knob.Width * 0.16F, knob.Y + knob.Height * 0.06F, knob.Width * 0.68F, knob.Height * 0.42F);
+        if (gloss.Width > 1F && gloss.Height > 1F)
+        {
+            using var shine = new LinearGradientBrush(gloss, Color.FromArgb(210, 255, 255, 255), Color.FromArgb(0, 255, 255, 255), LinearGradientMode.Vertical);
+            g.FillEllipse(shine, gloss);
         }
 
-        var origin = art.PointToClient(PointToScreen(Point.Empty));
-        art.CopyBackdrop(graphics, origin, Size);
+        using var rim = new Pen(Color.FromArgb(90, 90, 74, 58), 1F);
+        g.DrawEllipse(rim, knob.X + 0.5F, knob.Y + 0.5F, Math.Max(1F, knob.Width - 1F), Math.Max(1F, knob.Height - 1F));
+    }
+
+    RectangleF TrackBounds()
+    {
+        float unit = Math.Max(1F, DeviceDpi / 96F);
+        float trackW = Math.Min(44F * unit, Math.Max(8F, Width - 2F));
+        float trackH = Math.Min(22F * unit, Math.Max(8F, Height - 2F));
+        var bounds = new RectangleF((Width - trackW) / 2F, (Height - trackH) / 2F, trackW, trackH);
+        return RectangleF.Inflate(bounds, -1F, -1F);
+    }
+
+    void UpdateRegion()
+    {
+        if (Width < 2 || Height < 2)
+            return;
+
+        var track = TrackBounds();
+        track.Inflate(2F, 2F);
+        using var path = Capsule(track);
+        Region = new Region(path);
     }
 
     static GraphicsPath Capsule(RectangleF rect)
@@ -425,6 +463,12 @@ sealed class MorandiToggle : Control
             (int)(from.R + (to.R - from.R) * amount),
             (int)(from.G + (to.G - from.G) * amount),
             (int)(from.B + (to.B - from.B) * amount));
+    }
+
+    static Color Shade(Color color, float amount)
+    {
+        int Channel(int value) => (int)Math.Clamp(value * amount, 0F, 255F);
+        return Color.FromArgb(color.A, Channel(color.R), Channel(color.G), Channel(color.B));
     }
 
     protected override void Dispose(bool disposing)
@@ -532,7 +576,7 @@ sealed class ArtPanel : Panel
         Invalidate(_mouseBounds, true);
     }
 
-    Bitmap Backdrop()
+    internal Bitmap Backdrop()
     {
         if (_backdrop == null)
         {
@@ -541,28 +585,6 @@ sealed class ArtPanel : Panel
             PaintBackdrop(canvas);
         }
         return _backdrop;
-    }
-
-    internal void CopyBackdrop(Graphics destination, Point origin, Size size)
-    {
-        if (Width < 2 || Height < 2 || size.Width < 1 || size.Height < 1)
-        {
-            destination.Clear(Palette.Card);
-            return;
-        }
-
-        var backdrop = Backdrop();
-        destination.Clear(Palette.Card);
-        var src = new Rectangle(origin, size);
-        var visible = Rectangle.Intersect(src, new Rectangle(Point.Empty, backdrop.Size));
-        if (visible.Width <= 0 || visible.Height <= 0)
-            return;
-
-        var dest = new Rectangle(visible.X - src.X, visible.Y - src.Y, visible.Width, visible.Height);
-        var mode = destination.InterpolationMode;
-        destination.InterpolationMode = InterpolationMode.NearestNeighbor;
-        destination.DrawImage(backdrop, dest, visible, GraphicsUnit.Pixel);
-        destination.InterpolationMode = mode;
     }
 
     protected override void OnResize(EventArgs e)

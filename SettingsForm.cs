@@ -58,6 +58,8 @@ sealed class SettingsForm : Form
     readonly AntdUI.Radio _directWheel = new() { AutoSize = true, ForeColor = Palette.Ink };
     readonly AntdUI.Radio _loopOn = new() { AutoSize = true, Checked = true, ForeColor = Palette.Ink };
     readonly AntdUI.Radio _loopOff = new() { AutoSize = true, ForeColor = Palette.Ink };
+    readonly AntdUI.Radio _scopeAnywhere = new() { AutoSize = true, Checked = true, ForeColor = Palette.Ink };
+    readonly AntdUI.Radio _scopeMini = new() { AutoSize = true, ForeColor = Palette.Ink };
     readonly AntdUI.Radio _langSystem = new() { AutoSize = true, ForeColor = Palette.Ink };
     readonly AntdUI.Radio _langZh = new() { AutoSize = true, ForeColor = Palette.Ink };
     readonly AntdUI.Radio _langEn = new() { AutoSize = true, ForeColor = Palette.Ink };
@@ -66,6 +68,7 @@ sealed class SettingsForm : Form
     readonly AntdUI.Label _startupTitle = OptionLabel("");
     readonly AntdUI.Label _showMiniTitle = OptionLabel("");
     readonly AntdUI.Label _triggerTitle = OptionLabel("");
+    readonly AntdUI.Label _scopeTitle = OptionLabel("");
     readonly AntdUI.Label _loopTitle = OptionLabel("");
     readonly AntdUI.Label _languageTitle = OptionLabel("");
     readonly AntdUI.Label _status = new() { AutoSize = true, ForeColor = Palette.Muted, Font = new Font("Microsoft YaHei UI", 8.5F) };
@@ -104,7 +107,7 @@ sealed class SettingsForm : Form
         ShowInTaskbar = true;
         DoubleBuffered = true;
         StartPosition = FormStartPosition.CenterScreen;
-        var windowSize = new Size(1180, 760);
+        var windowSize = new Size(1180, 800);
         Size = windowSize;
         MinimumSize = windowSize;
         MaximumSize = windowSize;
@@ -170,6 +173,8 @@ sealed class SettingsForm : Form
         _navAbout.Click += (_, _) => ShowPage(1);
         _altWheel.CheckedChanged += (_, e) => OnExclusive(_altWheel, _directWheel, e.Value, OnTriggerChanged);
         _directWheel.CheckedChanged += (_, e) => OnExclusive(_directWheel, _altWheel, e.Value, OnTriggerChanged);
+        _scopeAnywhere.CheckedChanged += (_, e) => OnExclusive(_scopeAnywhere, _scopeMini, e.Value, OnScopeChanged);
+        _scopeMini.CheckedChanged += (_, e) => OnExclusive(_scopeMini, _scopeAnywhere, e.Value, OnScopeChanged);
         _loopOn.CheckedChanged += (_, e) => OnExclusive(_loopOn, _loopOff, e.Value, OnLoopChanged);
         _loopOff.CheckedChanged += (_, e) => OnExclusive(_loopOff, _loopOn, e.Value, OnLoopChanged);
         _langSystem.CheckedChanged += (_, e) => OnLanguagePick(_langSystem, "auto", e.Value);
@@ -254,7 +259,7 @@ sealed class SettingsForm : Form
             BackColor = Palette.Page,
             Padding = new Padding(6, 0, 0, 0)
         };
-        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 216));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 256));
         root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         root.Controls.Add(BuildOptions(), 0, 0);
 
@@ -315,9 +320,10 @@ sealed class SettingsForm : Form
             Dock = DockStyle.Fill,
             Padding = new Padding(20, 16, 20, 16),
             ColumnCount = 1,
-            RowCount = 4
+            RowCount = 5
         };
         stack.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        stack.RowStyles.Add(new RowStyle(SizeType.Absolute, 40));
         stack.RowStyles.Add(new RowStyle(SizeType.Absolute, 40));
         stack.RowStyles.Add(new RowStyle(SizeType.Absolute, 40));
         stack.RowStyles.Add(new RowStyle(SizeType.Absolute, 40));
@@ -325,8 +331,9 @@ sealed class SettingsForm : Form
 
         stack.Controls.Add(StartupRow(), 0, 0);
         stack.Controls.Add(OptionRow(_triggerTitle, _altWheel, _directWheel), 0, 1);
-        stack.Controls.Add(OptionRow(_loopTitle, _loopOn, _loopOff), 0, 2);
-        stack.Controls.Add(LanguageRow(), 0, 3);
+        stack.Controls.Add(OptionRow(_scopeTitle, _scopeAnywhere, _scopeMini), 0, 2);
+        stack.Controls.Add(OptionRow(_loopTitle, _loopOn, _loopOff), 0, 3);
+        stack.Controls.Add(LanguageRow(), 0, 4);
         _art.Controls.Add(stack);
         return card;
     }
@@ -588,6 +595,9 @@ sealed class SettingsForm : Form
         bool direct = _controller.Config.GetTrigger() == WheelTrigger.Wheel;
         _directWheel.Checked = direct;
         _altWheel.Checked = !direct;
+        bool onMini = _controller.Config.GetScope() == WheelScope.Mini;
+        _scopeMini.Checked = onMini;
+        _scopeAnywhere.Checked = !onMini;
         _enableOnStartup.Checked = _controller.Config.EnableOnStartup;
         _showMini.Checked = _controller.Config.ShowMini;
         _loopOn.Checked = _controller.Config.Loop;
@@ -911,6 +921,9 @@ sealed class SettingsForm : Form
         _triggerTitle.Enabled = enabled;
         _altWheel.Enabled = enabled;
         _directWheel.Enabled = enabled;
+        _scopeTitle.Enabled = enabled;
+        _scopeAnywhere.Enabled = enabled;
+        _scopeMini.Enabled = enabled;
         _loopTitle.Enabled = enabled;
         _loopOn.Enabled = enabled;
         _loopOff.Enabled = enabled;
@@ -920,6 +933,16 @@ sealed class SettingsForm : Form
     {
         if (!_ready || _suppress)
             return;
+        Commit();
+    }
+
+    void OnScopeChanged()
+    {
+        if (!_ready || _suppress)
+            return;
+
+        if (_scopeMini.Checked && !_controller.Config.ShowMini)
+            _controller.SetMiniVisible(true);
         Commit();
     }
 
@@ -933,7 +956,8 @@ sealed class SettingsForm : Form
     void Commit()
     {
         var trigger = _directWheel.Checked ? WheelTrigger.Wheel : WheelTrigger.AltWheel;
-        _controller.ReplaceCycle(_entries, trigger, _loopOn.Checked);
+        var scope = _scopeMini.Checked ? WheelScope.Mini : WheelScope.Anywhere;
+        _controller.ReplaceCycle(_entries, trigger, scope, _loopOn.Checked);
         UpdateCycleStatus();
     }
 
@@ -960,7 +984,7 @@ sealed class SettingsForm : Form
             StatusKind.StartupOn => UiText.StatusStartupOn,
             StatusKind.StartupOff => UiText.StatusStartupOff,
             StatusKind.NeedTwo => UiText.StatusNeedTwo,
-            StatusKind.Applied => UiText.StatusApplied(_loopOn.Checked),
+            StatusKind.Applied => UiText.StatusApplied(_loopOn.Checked, _scopeMini.Checked),
             _ => UiText.StatusHint
         };
     }
@@ -1008,6 +1032,8 @@ sealed class SettingsForm : Form
         _order.EmptyText = UiText.NoSelectedWindows;
         _altWheel.Text = UiText.AltWheel;
         _directWheel.Text = UiText.Wheel;
+        _scopeAnywhere.Text = UiText.ScopeAnywhere;
+        _scopeMini.Text = UiText.ScopeMini;
         _loopOn.Text = UiText.Loop;
         _loopOff.Text = UiText.NoLoop;
         _langSystem.Text = UiText.LanguageSystem;
@@ -1015,6 +1041,8 @@ sealed class SettingsForm : Form
         _langEn.Text = UiText.LanguageEn;
         FitRadio(_altWheel);
         FitRadio(_directWheel);
+        FitRadio(_scopeAnywhere);
+        FitRadio(_scopeMini);
         FitRadio(_loopOn);
         FitRadio(_loopOff);
         FitRadio(_langSystem);
@@ -1024,6 +1052,7 @@ sealed class SettingsForm : Form
         _showMiniTitle.Text = UiText.ShowMini;
         _showMini.AccessibleName = UiText.TrayShowMini;
         _triggerTitle.Text = UiText.Trigger;
+        _scopeTitle.Text = UiText.Scope;
         _loopTitle.Text = UiText.AfterEnd;
         _languageTitle.Text = UiText.Language;
         _up.Text = UiText.MoveUp;

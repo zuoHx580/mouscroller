@@ -6,6 +6,12 @@ enum WheelTrigger
     Wheel
 }
 
+enum WheelScope
+{
+    Anywhere,
+    Mini
+}
+
 sealed class WindowInfo
 {
     public IntPtr Hwnd { get; init; }
@@ -85,6 +91,7 @@ sealed class AppConfig
     public bool EnableOnStartup { get; set; } = true;
     public bool Loop { get; set; } = true;
     public string Trigger { get; set; } = "Alt+Wheel";
+    public string Scope { get; set; } = "Anywhere";
     public string Language { get; set; } = "auto";
     public Point? MiniLocation { get; set; }
     public bool ShowMini { get; set; } = true;
@@ -97,4 +104,12 @@ sealed class AppConfig
 
     public static string FormatTrigger(WheelTrigger trigger) =>
         trigger == WheelTrigger.Wheel ? "Wheel" : "Alt+Wheel";
+
+    public WheelScope GetScope() =>
+        string.Equals(Scope, "Mini", StringComparison.OrdinalIgnoreCase)
+            ? WheelScope.Mini
+            : WheelScope.Anywhere;
+
+    public static string FormatScope(WheelScope scope) =>
+        scope == WheelScope.Mini ? "Mini" : "Anywhere";
 }

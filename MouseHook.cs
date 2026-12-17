@@ -2,11 +2,11 @@ namespace ScrollSwitch;
 
 sealed class MouseHook : IDisposable
 {
-    readonly Func<int, bool> _onWheel;
+    readonly Func<int, Point, bool> _onWheel;
     readonly NativeMethods.LowLevelMouseProc _callback;
     IntPtr _hook;
 
-    public MouseHook(Func<int, bool> onWheel)
+    public MouseHook(Func<int, Point, bool> onWheel)
     {
         _onWheel = onWheel;
         _callback = Callback;
@@ -40,7 +40,8 @@ sealed class MouseHook : IDisposable
             {
                 var data = System.Runtime.InteropServices.Marshal.PtrToStructure<NativeMethods.MSLLHOOKSTRUCT>(lParam);
                 int delta = NativeMethods.WheelDelta(data.MouseData);
-                if (delta != 0 && _onWheel(delta))
+                var cursor = new Point(data.Point.X, data.Point.Y);
+                if (delta != 0 && _onWheel(delta, cursor))
                     return (IntPtr)1;
             }
             catch

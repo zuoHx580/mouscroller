@@ -5,6 +5,7 @@ sealed class AppController : IDisposable
     readonly MouseHook _hook;
     readonly Dictionary<string, long> _hints = new();
     Control? _invoker;
+    Func<Point, bool>? _miniHit;
     readonly System.Windows.Forms.Timer _focusTimer;
     int _wheelAccum;
     long _lastSwitchTick;
@@ -42,6 +43,8 @@ sealed class AppController : IDisposable
     public event Action? WheelScrolled;
 
     public void BindInvoker(Control invoker) => _invoker = invoker;
+
+    public void BindMiniHitTest(Func<Point, bool> hitTest) => _miniHit = hitTest;
 
     public bool InstallHook()
     {
@@ -119,7 +122,7 @@ sealed class AppController : IDisposable
         SaveCycle();
     }
 
-    public void ReplaceCycle(IReadOnlyList<CycleEntry> entries, WheelTrigger trigger, bool loop)
+    public void ReplaceCycle(IReadOnlyList<CycleEntry> entries, WheelTrigger trigger, WheelScope scope, bool loop)
     {
         var ids = new HashSet<string>(entries.Select(entry => entry.Id));
         foreach (var key in _hints.Keys.Where(key => !ids.Contains(key)).ToArray())
@@ -127,6 +130,7 @@ sealed class AppController : IDisposable
 
         Config.Loop = loop;
         Config.Trigger = AppConfig.FormatTrigger(trigger);
+        Config.Scope = AppConfig.FormatScope(scope);
         Config.Cycle = entries.Select(entry => entry.Copy()).ToList();
         SaveCycle();
     }
@@ -273,8 +277,11 @@ sealed class AppController : IDisposable
         WindowActivator.Activate(hwnd, [hwnd]);
     }
 
-    bool OnWheel(int delta)
+    bool OnWheel(int delta, Point cursor)
     {
+        if (Config.GetScope() == WheelScope.Mini && _miniHit?.Invoke(cursor) != true)
+            return false;
+
         WheelScrolled?.Invoke();
 
         if (!Config.Enabled)

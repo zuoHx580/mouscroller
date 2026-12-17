@@ -36,6 +36,15 @@ sealed class MiniForm : Form
         _controller.Changed += Sync;
     }
 
+    public bool HitTest(Point screen)
+    {
+        if (!Visible || !IsHandleCreated || WindowState == FormWindowState.Minimized)
+            return false;
+
+        var client = PointToClient(screen);
+        return Region?.IsVisible(client) ?? ClientRectangle.Contains(client);
+    }
+
     protected override bool ShowWithoutActivation => true;
 
     protected override CreateParams CreateParams
@@ -81,7 +90,7 @@ sealed class MiniForm : Form
         int height = Math.Clamp(_controller.Config.Cycle.Count, 1, maxRows) * row;
         ClientSize = new Size(Px(260), Px(76) + height);
         Location = KeepOnScreen(Location, Size, area);
-        _toggle.Bounds = new Rectangle(Width - Px(62), Px(18), Px(46), Px(22));
+        _toggle.Bounds = new Rectangle(Width - Px(66), Px(16), Px(48), Px(26));
         _list.Bounds = new Rectangle(Px(10), Px(65), Width - Px(20), height);
         _list.SetRows(_controller.Config.Cycle, row);
         using var shape = Palette.Round(ClientRectangle, Px(16));

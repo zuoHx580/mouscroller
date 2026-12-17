@@ -38,6 +38,9 @@ static class UiText
     public static string Loop => Pick("循环", "Loop");
     public static string NoLoop => Pick("不循环", "Stop");
     public static string Trigger => Pick("触发方式：", "Trigger:");
+    public static string Scope => Pick("生效区域：", "Area:");
+    public static string ScopeAnywhere => Pick("指针在任意地方", "Pointer anywhere");
+    public static string ScopeMini => Pick("指针在小窗", "Pointer on mini window");
     public static string AfterEnd => Pick("到头之后：", "At ends:");
     public static string Startup => Pick("启动/关闭：", "Startup:");
     public static string ShowMini => Pick("显示迷你窗：", "Show mini window:");
@@ -92,9 +95,19 @@ static class UiText
         return Pick("就绪", "Ready");
     }
 
-    public static string StatusApplied(bool loop) => loop
-        ? Pick("更改已生效。前台是这些程序时，滚轮会按右侧顺序切换，到头后从另一端继续。", "Saved. Scrolling follows the order on the right and wraps around.")
-        : Pick("更改已生效。前台是这些程序时，滚轮会按右侧顺序切换，到头后停住。", "Saved. Scrolling follows the order on the right and stops at the ends.");
+    public static string StatusApplied(bool loop, bool onMini)
+    {
+        if (onMini)
+        {
+            return loop
+                ? Pick("更改已生效。在迷你窗上滚动会按右侧顺序切换，到头后从另一端继续。", "Saved. Scrolling on the mini window follows the order on the right and wraps around.")
+                : Pick("更改已生效。在迷你窗上滚动会按右侧顺序切换，到头后停住。", "Saved. Scrolling on the mini window follows the order on the right and stops at the ends.");
+        }
+
+        return loop
+            ? Pick("更改已生效。前台是这些程序时，滚轮会按右侧顺序切换，到头后从另一端继续。", "Saved. Scrolling follows the order on the right and wraps around.")
+            : Pick("更改已生效。前台是这些程序时，滚轮会按右侧顺序切换，到头后停住。", "Saved. Scrolling follows the order on the right and stops at the ends.");
+    }
 
     public static string TrayTip(bool enabled, int count) => enabled
         ? (_english ? $"mouscroller ({count} windows)" : $"mouscroller（{count} 个窗口）")

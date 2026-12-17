@@ -31,6 +31,9 @@ static class SelfTest
         Check(failures, "迷你窗保留副屏负坐标",
             MiniForm.KeepOnScreen(new Point(-800, 100), size, new Rectangle(-1280, 0, 1280, 720)) == new Point(-800, 100));
         Check(failures, "旧配置默认显示迷你窗", new AppConfig().ShowMini);
+        Check(failures, "旧配置默认在任意地方生效",
+            new AppConfig().GetScope() == WheelScope.Anywhere
+            && System.Text.Json.JsonSerializer.Deserialize<AppConfig>("{}")!.GetScope() == WheelScope.Anywhere);
 
         if (failures.Count == 0)
         {

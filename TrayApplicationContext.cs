@@ -26,6 +26,7 @@ sealed class TrayApplicationContext : ApplicationContext
         _ = _invoker.Handle;
         _controller.BindInvoker(_invoker);
         _mini = new MiniForm(_controller);
+        _controller.BindMiniHitTest(_mini.HitTest);
 
         var menu = new TrayMenu();
         _openItem = menu.AddCommand(UiText.TrayOpen, (_, _) => ShowSettings());
