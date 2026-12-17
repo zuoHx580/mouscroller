@@ -34,6 +34,21 @@ static class SelfTest
         Check(failures, "旧配置默认在任意地方生效",
             new AppConfig().GetScope() == WheelScope.Anywhere
             && System.Text.Json.JsonSerializer.Deserialize<AppConfig>("{}")!.GetScope() == WheelScope.Anywhere);
+        Check(failures, "100% 缩放下界面保持设计尺寸", UiScale.Px(1180, 96) == 1180 && UiScale.Px(800, 96) == 800 && UiScale.Px(0, 144) == 0);
+        Check(failures, "2K 常用的 150% 缩放下界面放大到 1.5 倍", UiScale.Px(1180, 144) == 1770 && UiScale.Px(800, 144) == 1200);
+        Check(failures, "放大后的窗口在 2K 工作区内保持原样",
+            UiScale.Fit(new Size(1770, 1200), new Rectangle(0, 0, 2560, 1400)) == new Size(1770, 1200));
+        Check(failures, "窗口高出屏幕时收缩到工作区",
+            UiScale.Fit(new Size(1770, 1200), new Rectangle(0, 0, 1600, 900)) == new Size(1600, 900));
+        var panes = UiScale.WiderOrderPane();
+        int lists = 1180 - 15 - (12 + 18 + 188 + 6);
+        int windowPane = (int)Math.Round(lists * 0.58);
+        int orderPane = (int)Math.Round(lists * 0.42);
+        int wider = (int)Math.Round(orderPane * 1.2);
+        Check(failures, "切换顺序加宽 20% 时当前窗口宽度不变",
+            panes.Width == 1180 + (wider - orderPane)
+            && Math.Abs(panes.WindowPercent / 100f * (windowPane + wider) - windowPane) < 0.6f
+            && Math.Abs(panes.OrderPercent / 100f * (windowPane + wider) - wider) < 0.6f);
 
         if (failures.Count == 0)
         {

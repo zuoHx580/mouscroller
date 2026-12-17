@@ -22,6 +22,7 @@ sealed class SettingsForm : Form
     };
     readonly AntdUI.Table _windows = new()
     {
+        Name = Palette.CheckTable,
         Dock = DockStyle.Fill,
         Radius = 10,
         Bordered = true,
@@ -38,6 +39,7 @@ sealed class SettingsForm : Form
     };
     readonly AntdUI.Table _order = new()
     {
+        Name = Palette.CheckTable,
         Dock = DockStyle.Fill,
         Radius = 10,
         Bordered = true,
@@ -54,15 +56,15 @@ sealed class SettingsForm : Form
         RowSelectedBg = Palette.RowSelected,
         RowSelectedFore = Palette.Ink
     };
-    readonly AntdUI.Radio _altWheel = new() { AutoSize = true, Checked = true, ForeColor = Palette.Ink };
-    readonly AntdUI.Radio _directWheel = new() { AutoSize = true, ForeColor = Palette.Ink };
-    readonly AntdUI.Radio _loopOn = new() { AutoSize = true, Checked = true, ForeColor = Palette.Ink };
-    readonly AntdUI.Radio _loopOff = new() { AutoSize = true, ForeColor = Palette.Ink };
-    readonly AntdUI.Radio _scopeAnywhere = new() { AutoSize = true, Checked = true, ForeColor = Palette.Ink };
-    readonly AntdUI.Radio _scopeMini = new() { AutoSize = true, ForeColor = Palette.Ink };
-    readonly AntdUI.Radio _langSystem = new() { AutoSize = true, ForeColor = Palette.Ink };
-    readonly AntdUI.Radio _langZh = new() { AutoSize = true, ForeColor = Palette.Ink };
-    readonly AntdUI.Radio _langEn = new() { AutoSize = true, ForeColor = Palette.Ink };
+    readonly AntdUI.Radio _altWheel = new() { AutoSize = true, Checked = true, ForeColor = Palette.Ink, Fill = Palette.Mint };
+    readonly AntdUI.Radio _directWheel = new() { AutoSize = true, ForeColor = Palette.Ink, Fill = Palette.Mint };
+    readonly AntdUI.Radio _loopOn = new() { AutoSize = true, Checked = true, ForeColor = Palette.Ink, Fill = Palette.Mint };
+    readonly AntdUI.Radio _loopOff = new() { AutoSize = true, ForeColor = Palette.Ink, Fill = Palette.Mint };
+    readonly AntdUI.Radio _scopeAnywhere = new() { AutoSize = true, Checked = true, ForeColor = Palette.Ink, Fill = Palette.Mint };
+    readonly AntdUI.Radio _scopeMini = new() { AutoSize = true, ForeColor = Palette.Ink, Fill = Palette.Mint };
+    readonly AntdUI.Radio _langSystem = new() { AutoSize = true, ForeColor = Palette.Ink, Fill = Palette.Mint };
+    readonly AntdUI.Radio _langZh = new() { AutoSize = true, ForeColor = Palette.Ink, Fill = Palette.Mint };
+    readonly AntdUI.Radio _langEn = new() { AutoSize = true, ForeColor = Palette.Ink, Fill = Palette.Mint };
     readonly MorandiToggle _enableOnStartup = new() { Checked = true };
     readonly MorandiToggle _showMini = new();
     readonly AntdUI.Label _startupTitle = OptionLabel("");
@@ -96,6 +98,11 @@ sealed class SettingsForm : Form
     readonly NavButton _navSettings = new("", NavGlyph.Settings) { Dock = DockStyle.Fill, Selected = true };
     readonly NavButton _navAbout = new("", NavGlyph.About) { Dock = DockStyle.Fill };
     readonly EmptyOrder _orderEmpty = new() { Dock = DockStyle.Fill, Visible = false };
+    TableLayoutPanel? _startupRow;
+    TableLayoutPanel? _triggerRow;
+    TableLayoutPanel? _scopeRow;
+    TableLayoutPanel? _loopRow;
+    TableLayoutPanel? _languageRow;
 
     public SettingsForm(AppController controller)
     {
@@ -107,7 +114,8 @@ sealed class SettingsForm : Form
         ShowInTaskbar = true;
         DoubleBuffered = true;
         StartPosition = FormStartPosition.CenterScreen;
-        var windowSize = new Size(1180, 800);
+        var panes = UiScale.WiderOrderPane();
+        var windowSize = UiScale.Fit(new Size(Px(panes.Width), Px(800)), Screen.FromPoint(Cursor.Position).WorkingArea);
         Size = windowSize;
         MinimumSize = windowSize;
         MaximumSize = windowSize;
@@ -147,17 +155,34 @@ sealed class SettingsForm : Form
         NativeMethods.DwmSetWindowAttribute(Handle, NativeMethods.DWMWA_TEXT_COLOR, ref text, sizeof(int));
     }
 
+    int Px(int value) => UiScale.Px(value, DeviceDpi);
+
+    Padding Pad(int left, int top, int right, int bottom) => new(Px(left), Px(top), Px(right), Px(bottom));
+
+    void ScaleActions()
+    {
+        var size = new Size(Px(76), Px(34));
+        var margin = new Padding(0, 0, Px(8), 0);
+        foreach (var button in new[] { _up, _down, _rename, _remove, _clear })
+        {
+            button.Size = size;
+            button.Margin = margin;
+        }
+    }
+
     void BuildLayout()
     {
+        ScaleActions();
+        _search.Margin = new Padding(0, Px(2), Px(8), Px(2));
         var root = new PageRoot
         {
             Dock = DockStyle.Fill,
-            Padding = new Padding(12, 16, 18, 16),
+            Padding = Pad(12, 16, 18, 16),
             ColumnCount = 2,
             RowCount = 1,
             BackColor = Palette.Page
         };
-        root.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 188));
+        root.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, Px(188)));
         root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         root.Controls.Add(BuildSidebar(), 0, 0);
 
@@ -207,18 +232,21 @@ sealed class SettingsForm : Form
 
     Control BuildSidebar()
     {
-        var side = new SidebarPanel { Padding = new Padding(16, 4, 16, 0) };
-        var brand = new Panel { Dock = DockStyle.Top, Height = 136, BackColor = Palette.Page };
-        var markHost = new Panel { Dock = DockStyle.Top, Height = 92, BackColor = Palette.Page };
+        var side = new SidebarPanel { Padding = Pad(16, 4, 16, 0) };
+        var brand = new Panel { Dock = DockStyle.Top, Height = Px(136), BackColor = Palette.Page };
+        var markHost = new Panel { Dock = DockStyle.Top, Height = Px(92), BackColor = Palette.Page };
         var mark = new BrandMark();
         markHost.Controls.Add(mark);
-        markHost.Resize += (_, _) =>
-            mark.Location = new Point(Math.Max(0, (markHost.Width - mark.Width) / 2), Math.Max(0, (markHost.Height - mark.Height) / 2));
+        void CenterMark() => mark.Location = new Point(
+            Math.Max(0, (markHost.Width - mark.Width) / 2),
+            Math.Max(0, (markHost.Height - mark.Height) / 2));
+        markHost.Resize += (_, _) => CenterMark();
+        mark.SizeChanged += (_, _) => CenterMark();
         var name = new AntdUI.Label
         {
             Text = "mouscroller",
             Dock = DockStyle.Top,
-            Height = 32,
+            Height = Px(32),
             TextAlign = ContentAlignment.TopCenter,
             ForeColor = Palette.Ink,
             Font = new Font("Microsoft YaHei UI", 10F, FontStyle.Bold)
@@ -226,8 +254,8 @@ sealed class SettingsForm : Form
         brand.Controls.Add(name);
         brand.Controls.Add(markHost);
 
-        const int buttonHeight = 58;
-        const int buttonGap = 7;
+        int buttonHeight = Px(58);
+        int buttonGap = Px(7);
         var nav = new TableLayoutPanel
         {
             Dock = DockStyle.Top,
@@ -257,9 +285,9 @@ sealed class SettingsForm : Form
             ColumnCount = 1,
             RowCount = 2,
             BackColor = Palette.Page,
-            Padding = new Padding(6, 0, 0, 0)
+            Padding = Pad(6, 0, 0, 0)
         };
-        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 256));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, Px(256)));
         root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         root.Controls.Add(BuildOptions(), 0, 0);
 
@@ -268,11 +296,12 @@ sealed class SettingsForm : Form
             Dock = DockStyle.Fill,
             ColumnCount = 2,
             RowCount = 1,
-            Margin = new Padding(0, 14, 0, 0),
+            Margin = new Padding(0, Px(14), 0, 0),
             BackColor = Palette.Page
         };
-        lists.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 58));
-        lists.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 42));
+        var panes = UiScale.WiderOrderPane();
+        lists.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, panes.WindowPercent));
+        lists.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, panes.OrderPercent));
         lists.Controls.Add(BuildWindowPane(), 0, 0);
         lists.Controls.Add(BuildOrderPane(), 1, 0);
         root.Controls.Add(lists, 0, 1);
@@ -281,13 +310,13 @@ sealed class SettingsForm : Form
 
     void BuildAboutPage()
     {
-        var wrap = new Panel { Dock = DockStyle.Top, Height = 230, BackColor = Palette.Page, Padding = new Padding(6, 0, 0, 0) };
-        var card = Card(new Padding(28, 22, 28, 18));
+        var wrap = new Panel { Dock = DockStyle.Top, Height = Px(230), BackColor = Palette.Page, Padding = Pad(6, 0, 0, 0) };
+        var card = Card(Pad(28, 22, 28, 18));
         card.Dock = DockStyle.Fill;
         var text = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 4, BackColor = Palette.Card };
-        text.RowStyles.Add(new RowStyle(SizeType.Absolute, 40));
-        text.RowStyles.Add(new RowStyle(SizeType.Absolute, 28));
-        text.RowStyles.Add(new RowStyle(SizeType.Absolute, 28));
+        text.RowStyles.Add(new RowStyle(SizeType.Absolute, Px(40)));
+        text.RowStyles.Add(new RowStyle(SizeType.Absolute, Px(28)));
+        text.RowStyles.Add(new RowStyle(SizeType.Absolute, Px(28)));
         text.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         _aboutTitle.Dock = DockStyle.Fill;
         _aboutVersion.Dock = DockStyle.Fill;
@@ -318,27 +347,27 @@ sealed class SettingsForm : Form
         var stack = new ClearLayout
         {
             Dock = DockStyle.Fill,
-            Padding = new Padding(20, 16, 20, 16),
+            Padding = Pad(20, 16, 20, 16),
             ColumnCount = 1,
             RowCount = 5
         };
         stack.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        stack.RowStyles.Add(new RowStyle(SizeType.Absolute, 40));
-        stack.RowStyles.Add(new RowStyle(SizeType.Absolute, 40));
-        stack.RowStyles.Add(new RowStyle(SizeType.Absolute, 40));
-        stack.RowStyles.Add(new RowStyle(SizeType.Absolute, 40));
-        stack.RowStyles.Add(new RowStyle(SizeType.Absolute, 40));
+        stack.RowStyles.Add(new RowStyle(SizeType.Absolute, Px(40)));
+        stack.RowStyles.Add(new RowStyle(SizeType.Absolute, Px(40)));
+        stack.RowStyles.Add(new RowStyle(SizeType.Absolute, Px(40)));
+        stack.RowStyles.Add(new RowStyle(SizeType.Absolute, Px(40)));
+        stack.RowStyles.Add(new RowStyle(SizeType.Absolute, Px(40)));
 
-        stack.Controls.Add(StartupRow(), 0, 0);
-        stack.Controls.Add(OptionRow(_triggerTitle, _altWheel, _directWheel), 0, 1);
-        stack.Controls.Add(OptionRow(_scopeTitle, _scopeAnywhere, _scopeMini), 0, 2);
-        stack.Controls.Add(OptionRow(_loopTitle, _loopOn, _loopOff), 0, 3);
+        stack.Controls.Add(_startupRow = StartupRow(), 0, 0);
+        stack.Controls.Add(_triggerRow = OptionRow(_triggerTitle, _altWheel, _directWheel), 0, 1);
+        stack.Controls.Add(_scopeRow = OptionRow(_scopeTitle, _scopeAnywhere, _scopeMini), 0, 2);
+        stack.Controls.Add(_loopRow = OptionRow(_loopTitle, _loopOn, _loopOff), 0, 3);
         stack.Controls.Add(LanguageRow(), 0, 4);
         _art.Controls.Add(stack);
         return card;
     }
 
-    Control StartupRow()
+    TableLayoutPanel StartupRow()
     {
         var row = new ClearLayout
         {
@@ -347,21 +376,21 @@ sealed class SettingsForm : Form
             ColumnCount = 4,
             RowCount = 1
         };
-        row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 108));
-        row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 150));
+        row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, Px(108)));
+        row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, Px(150)));
         row.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         row.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         PlaceOption(row, _startupTitle, 0, 0);
         PlaceOption(row, _enableOnStartup, 1, 0);
         _showMiniTitle.Anchor = AnchorStyles.Left;
-        _showMiniTitle.Margin = new Padding(0, 0, 20, 0);
+        _showMiniTitle.Margin = new Padding(0, 0, Px(20), 0);
         row.Controls.Add(_showMiniTitle, 2, 0);
         PlaceOption(row, _showMini, 3, 0);
         return row;
     }
 
-    static TableLayoutPanel OptionRow(AntdUI.Label title, AntdUI.Radio first, AntdUI.Radio second)
+    TableLayoutPanel OptionRow(AntdUI.Label title, AntdUI.Radio first, AntdUI.Radio second)
     {
         var row = new ClearLayout
         {
@@ -370,8 +399,8 @@ sealed class SettingsForm : Form
             ColumnCount = 3,
             RowCount = 1
         };
-        row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 108));
-        row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 150));
+        row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, Px(108)));
+        row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, Px(150)));
         row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         row.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         PlaceOption(row, title, 0, 0);
@@ -380,7 +409,7 @@ sealed class SettingsForm : Form
         return row;
     }
 
-    Control LanguageRow()
+    TableLayoutPanel LanguageRow()
     {
         var row = new ClearLayout
         {
@@ -389,19 +418,20 @@ sealed class SettingsForm : Form
             ColumnCount = 4,
             RowCount = 1
         };
-        row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 108));
-        row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 120));
-        row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 88));
+        row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, Px(108)));
+        row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, Px(120)));
+        row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, Px(88)));
         row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         row.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         PlaceOption(row, _languageTitle, 0, 0);
         PlaceOption(row, _langSystem, 1, 0);
         PlaceOption(row, _langZh, 2, 0);
         PlaceOption(row, _langEn, 3, 0);
+        _languageRow = row;
         return row;
     }
 
-    static void PlaceOption(TableLayoutPanel grid, Control control, int column, int row)
+    void PlaceOption(TableLayoutPanel grid, Control control, int column, int row)
     {
         control.Margin = Padding.Empty;
         if (control is MorandiToggle)
@@ -425,26 +455,55 @@ sealed class SettingsForm : Form
         grid.Controls.Add(control, column, row);
     }
 
-    static void FitRadio(AntdUI.Radio radio)
+    void FitRadio(AntdUI.Radio radio)
     {
         int textWidth = TextRenderer.MeasureText(radio.Text, radio.Font).Width;
-        radio.Size = new Size(Math.Max(28, textWidth + 28), 32);
+        radio.Size = new Size(Math.Max(Px(28), textWidth + Px(28)), Px(32));
+    }
+
+    void FitOptionColumns()
+    {
+        int label = Px(108);
+        foreach (var title in new[] { _startupTitle, _triggerTitle, _scopeTitle, _loopTitle, _languageTitle })
+            label = Math.Max(label, TextRenderer.MeasureText(title.Text, title.Font).Width + Px(8));
+
+        int choice = Px(150);
+        foreach (var radio in new[] { _altWheel, _directWheel, _scopeAnywhere, _scopeMini, _loopOn, _loopOff })
+            choice = Math.Max(choice, radio.Width + Px(12));
+
+        foreach (var row in new[] { _startupRow, _triggerRow, _scopeRow, _loopRow, _languageRow })
+        {
+            if (row != null)
+                row.ColumnStyles[0].Width = label;
+        }
+
+        foreach (var row in new[] { _startupRow, _triggerRow, _scopeRow, _loopRow })
+        {
+            if (row != null)
+                row.ColumnStyles[1].Width = choice;
+        }
+
+        if (_languageRow == null)
+            return;
+
+        _languageRow.ColumnStyles[1].Width = Math.Max(Px(120), _langSystem.Width + Px(12));
+        _languageRow.ColumnStyles[2].Width = Math.Max(Px(88), _langZh.Width + Px(12));
     }
 
     Control BuildWindowPane()
     {
-        var card = Card(new Padding(16));
-        card.Margin = new Padding(0, 0, 8, 0);
+        var card = Card(new Padding(Px(16)));
+        card.Margin = new Padding(0, 0, Px(8), 0);
         var pane = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3, BackColor = Palette.Card };
-        pane.RowStyles.Add(new RowStyle(SizeType.Absolute, 48));
+        pane.RowStyles.Add(new RowStyle(SizeType.Absolute, Px(48)));
         pane.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        pane.RowStyles.Add(new RowStyle(SizeType.Absolute, 28));
+        pane.RowStyles.Add(new RowStyle(SizeType.Absolute, Px(28)));
 
         var header = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 4, BackColor = Palette.Card, Margin = Padding.Empty };
-        header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 33));
-        header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 148));
+        header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, Px(33)));
+        header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, Px(148)));
         header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 44));
+        header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, Px(44)));
         header.Controls.Add(new BadgeIcon(BadgeIcon.Windows) { Dock = DockStyle.Fill }, 0, 0);
         _windowCount.AutoSize = false;
         _windowCount.Margin = Padding.Empty;
@@ -457,7 +516,7 @@ sealed class SettingsForm : Form
             Type = AntdUI.TTypeMini.Primary,
             Dock = DockStyle.Fill,
             Radius = 16,
-            Margin = new Padding(0, 2, 0, 2)
+            Margin = new Padding(0, Px(2), 0, Px(2))
         };
         refresh.Click += (_, _) => Reload(keepScroll: false);
         header.Controls.Add(_windowCount, 1, 0);
@@ -475,7 +534,7 @@ sealed class SettingsForm : Form
 
         _status.Dock = DockStyle.Fill;
         _status.TextAlign = ContentAlignment.MiddleLeft;
-        _status.Margin = new Padding(2, 4, 0, 0);
+        _status.Margin = Pad(2, 4, 0, 0);
         pane.Controls.Add(_status, 0, 2);
         card.Controls.Add(pane);
         return card;
@@ -483,17 +542,17 @@ sealed class SettingsForm : Form
 
     Control BuildOrderPane()
     {
-        var card = Card(new Padding(16));
-        card.Margin = new Padding(8, 0, 0, 0);
+        var card = Card(new Padding(Px(16)));
+        card.Margin = new Padding(Px(8), 0, 0, 0);
         var pane = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3, BackColor = Palette.Card };
-        pane.RowStyles.Add(new RowStyle(SizeType.Absolute, 48));
+        pane.RowStyles.Add(new RowStyle(SizeType.Absolute, Px(48)));
         pane.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        pane.RowStyles.Add(new RowStyle(SizeType.Absolute, 48));
+        pane.RowStyles.Add(new RowStyle(SizeType.Absolute, Px(48)));
 
         var header = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, BackColor = Palette.Card, Margin = Padding.Empty };
-        header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 33));
+        header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, Px(33)));
         header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 88));
+        header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, Px(88)));
         header.Controls.Add(new BadgeIcon(BadgeIcon.Switch) { Dock = DockStyle.Fill }, 0, 0);
         _orderCount.AutoSize = false;
         _orderCount.Margin = Padding.Empty;
@@ -502,7 +561,7 @@ sealed class SettingsForm : Form
         header.Controls.Add(_orderCount, 1, 0);
         _rename.Anchor = AnchorStyles.Right;
         _rename.Margin = Padding.Empty;
-        _rename.Width = 88;
+        _rename.Width = Px(88);
         header.Controls.Add(_rename, 2, 0);
         pane.Controls.Add(header, 0, 0);
 
@@ -513,12 +572,12 @@ sealed class SettingsForm : Form
         orderColumns.Add(_colOrderProcess);
         orderColumns.Add(_colOrderStatus);
         _order.Columns = orderColumns;
-        var body = new Panel { Dock = DockStyle.Fill, BackColor = Palette.Card, Margin = new Padding(0, 3, 3, 3) };
+        var body = new Panel { Dock = DockStyle.Fill, BackColor = Palette.Card, Margin = new Padding(0, Px(3), Px(3), Px(3)) };
         body.Controls.Add(_order);
         body.Controls.Add(_orderEmpty);
         pane.Controls.Add(body, 0, 1);
 
-        var buttons = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false, BackColor = Palette.Card, Padding = new Padding(0, 8, 0, 0) };
+        var buttons = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false, BackColor = Palette.Card, Padding = new Padding(0, Px(8), 0, 0) };
         buttons.Controls.Add(_up);
         buttons.Controls.Add(_down);
         buttons.Controls.Add(_remove);
@@ -814,18 +873,17 @@ sealed class SettingsForm : Form
             ShowInTaskbar = false,
             MinimizeBox = false,
             MaximizeBox = false,
-            ClientSize = new Size(400, 174)
+            ClientSize = new Size(Px(400), Px(174)),
+            AutoScaleMode = AutoScaleMode.None
         };
         dialog.SuspendLayout();
-        dialog.AutoScaleDimensions = new SizeF(96F, 96F);
-        dialog.AutoScaleMode = AutoScaleMode.Dpi;
         var original = new Label
         {
             Text = string.IsNullOrWhiteSpace(entry.Title) ? entry.ProcessName : entry.Title,
             UseMnemonic = false,
             AutoEllipsis = true,
             ForeColor = Palette.Ink,
-            Bounds = new Rectangle(20, 16, 360, 22)
+            Bounds = new Rectangle(Px(20), Px(16), Px(360), Px(22))
         };
         var input = new AntdUI.Input
         {
@@ -834,20 +892,22 @@ sealed class SettingsForm : Form
             AccessibleName = UiText.RenameWindow,
             AllowClear = true,
             Radius = 12,
-            Bounds = new Rectangle(16, 40, 368, 42)
+            Bounds = new Rectangle(Px(16), Px(40), Px(368), Px(42))
         };
         var hint = new AntdUI.Label
         {
             Text = UiText.AliasHint,
             ForeColor = Palette.Muted,
             TextAlign = ContentAlignment.MiddleLeft,
-            Bounds = new Rectangle(20, 88, 360, 24)
+            Bounds = new Rectangle(Px(20), Px(88), Px(360), Px(24))
         };
         var cancel = ActionButton(UiText.Cancel);
-        cancel.Location = new Point(220, 122);
+        cancel.Size = new Size(Px(76), Px(34));
+        cancel.Location = new Point(Px(220), Px(122));
         cancel.DialogResult = DialogResult.Cancel;
         var save = ActionButton(UiText.Save);
-        save.Location = new Point(304, 122);
+        save.Size = new Size(Px(76), Px(34));
+        save.Location = new Point(Px(304), Px(122));
         save.Type = AntdUI.TTypeMini.Primary;
         save.DialogResult = DialogResult.OK;
         dialog.Controls.AddRange([original, input, hint, cancel, save]);
@@ -1048,6 +1108,7 @@ sealed class SettingsForm : Form
         FitRadio(_langSystem);
         FitRadio(_langZh);
         FitRadio(_langEn);
+        FitOptionColumns();
         _startupTitle.Text = UiText.Startup;
         _showMiniTitle.Text = UiText.ShowMini;
         _showMini.AccessibleName = UiText.TrayShowMini;

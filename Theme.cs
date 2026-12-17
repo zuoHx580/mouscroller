@@ -24,8 +24,16 @@ static class Palette
     public static readonly Color ToggleOff = Color.FromArgb(0xA8, 0x9F, 0x96);
     public static readonly Color ToggleOffHover = Color.FromArgb(0x97, 0x8E, 0x85);
     public static readonly Color ToggleThumb = Color.FromArgb(0xF6, 0xF3, 0xEE);
+    public const string CheckTable = "MintCheck";
 
-    public static void Apply() => AntdUI.Style.SetPrimary(Primary);
+    public static void Apply()
+    {
+        AntdUI.Style.SetPrimary(Primary);
+        AntdUI.Style.Set(AntdUI.Colour.Primary, Mint, nameof(AntdUI.Checkbox));
+        AntdUI.Style.Set(AntdUI.Colour.Primary, Mint, nameof(AntdUI.Radio));
+        // 表格名为空时，勾选色会先命中全局主色。给列表单独命名后才会用到这里的薄荷绿。
+        AntdUI.Style.Set(AntdUI.Colour.Primary, Mint, CheckTable);
+    }
 
     public static GraphicsPath Round(Rectangle rect, int radius)
     {
@@ -110,8 +118,8 @@ sealed class NavButton : Control
             PaintChrome(g);
 
         DrawGlyph(g);
-        const int box = 20;
-        int textX = Padding.Left + box + 8;
+        int box = Px(20);
+        int textX = Px(16) + box + Px(8);
         TextRenderer.DrawText(
             g,
             Text,
@@ -206,19 +214,22 @@ sealed class NavButton : Control
     void DrawGlyph(Graphics g)
     {
         var image = _glyph == NavGlyph.Settings ? SettingsIcon : AboutIcon;
-        const int box = 20;
+        int box = Px(20);
         float scale = Math.Min(box / (float)image.Width, box / (float)image.Height);
         int w = Math.Max(1, (int)(image.Width * scale));
         int h = Math.Max(1, (int)(image.Height * scale));
         g.InterpolationMode = InterpolationMode.HighQualityBicubic;
         g.PixelOffsetMode = PixelOffsetMode.HighQuality;
-        g.DrawImage(image, new Rectangle(Padding.Left + (box - w) / 2, (Height - h) / 2, w, h));
+        g.DrawImage(image, new Rectangle(Px(16) + (box - w) / 2, (Height - h) / 2, w, h));
     }
+
+    int Px(int value) => UiScale.Px(value, DeviceDpi);
 }
 
 sealed class MorandiToggle : Control
 {
     readonly bool _mini;
+    readonly Size _designSize;
     bool _checked = true;
     bool _hover;
     float _position = 1F;
@@ -229,7 +240,8 @@ sealed class MorandiToggle : Control
     public MorandiToggle(bool mini = false)
     {
         _mini = mini;
-        Size = new Size(48, 26);
+        _designSize = new Size(48, 26);
+        Size = _designSize;
         Cursor = Cursors.Hand;
         TabStop = !mini;
         SetStyle(ControlStyles.Selectable, !mini);
@@ -243,18 +255,26 @@ sealed class MorandiToggle : Control
     protected override void OnHandleCreated(EventArgs e)
     {
         base.OnHandleCreated(e);
+        ApplyDesignSize();
+    }
+
+    protected override void OnDpiChangedAfterParent(EventArgs e)
+    {
+        base.OnDpiChangedAfterParent(e);
+        ApplyDesignSize();
+    }
+
+    void ApplyDesignSize()
+    {
+        var size = new Size(UiScale.Px(_designSize.Width, DeviceDpi), UiScale.Px(_designSize.Height, DeviceDpi));
+        if (Size != size)
+            Size = size;
         UpdateRegion();
     }
 
     protected override void OnResize(EventArgs e)
     {
         base.OnResize(e);
-        UpdateRegion();
-    }
-
-    protected override void OnDpiChangedAfterParent(EventArgs e)
-    {
-        base.OnDpiChangedAfterParent(e);
         UpdateRegion();
     }
 
@@ -487,6 +507,26 @@ sealed class BrandMark : Control
         SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
     }
 
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        ApplyDesignSize();
+    }
+
+    protected override void OnDpiChangedAfterParent(EventArgs e)
+    {
+        base.OnDpiChangedAfterParent(e);
+        ApplyDesignSize();
+    }
+
+    void ApplyDesignSize()
+    {
+        int side = UiScale.Px(72, DeviceDpi);
+        var size = new Size(side, side);
+        if (Size != size)
+            Size = size;
+    }
+
     protected override void OnPaint(PaintEventArgs e)
     {
         var g = e.Graphics;
@@ -529,7 +569,7 @@ sealed class BadgeIcon : Control
         g.InterpolationMode = InterpolationMode.HighQualityBicubic;
         g.PixelOffsetMode = PixelOffsetMode.HighQuality;
         g.SmoothingMode = SmoothingMode.AntiAlias;
-        int size = Math.Min(Height, (int)Math.Round(36 * 0.7));
+        int size = Math.Min(Math.Min(Width, Height), UiScale.Px(25, DeviceDpi));
         int y = Math.Max(0, (Height - size) / 2);
         g.DrawImage(_image, new Rectangle(0, y, size, size));
     }
@@ -697,7 +737,10 @@ static class CornerArt
             return;
 
         var origin = form.PointToClient(surface.PointToScreen(Point.Empty));
-        var dest = new Rectangle(-origin.X, form.ClientSize.Height - Image.Height - origin.Y, Image.Width, Image.Height);
+        float factor = Math.Max(1F, form.DeviceDpi / 96F);
+        int width = Math.Max(1, (int)Math.Round(Image.Width * factor));
+        int height = Math.Max(1, (int)Math.Round(Image.Height * factor));
+        var dest = new Rectangle(-origin.X, form.ClientSize.Height - height - origin.Y, width, height);
         var interpolation = graphics.InterpolationMode;
         var offset = graphics.PixelOffsetMode;
         graphics.InterpolationMode = InterpolationMode.NearestNeighbor;
@@ -734,11 +777,12 @@ static class MouseArt
         if (bounds.Width < 40 || bounds.Height < 40)
             return Rectangle.Empty;
 
+        int unit = Math.Max(1, (int)Math.Round(graphics.DpiX / 96F));
         int mouseSpan = (int)(bounds.Height * 1.35F);
-        float scale = Math.Min(mouseSpan * 0.62F / Image.Width, (bounds.Height - 20F) / Image.Height);
+        float scale = Math.Min(mouseSpan * 0.62F / Image.Width, (bounds.Height - 20F * unit) / Image.Height);
         int w = Math.Max(1, (int)(Image.Width * scale));
         int h = Math.Max(1, (int)(Image.Height * scale));
-        var dest = new Rectangle(bounds.Right - w - 22, bounds.Y + Math.Max(0, (bounds.Height - h) / 2), w, h);
+        var dest = new Rectangle(bounds.Right - w - 22 * unit, bounds.Y + Math.Max(0, (bounds.Height - h) / 2), w, h);
 
         int diameter = mouseSpan * 3;
         var arc = new Rectangle(dest.Right - diameter / 2, dest.Bottom - diameter / 2, diameter, diameter);
@@ -748,7 +792,7 @@ static class MouseArt
         int mouseW = Math.Max(1, (int)(w * 1.2F));
         int mouseH = Math.Max(1, (int)(h * 1.2F));
         var mouse = new Rectangle(
-            dest.X - (mouseW - w) / 2 - 40,
+            dest.X - (mouseW - w) / 2 - 40 * unit,
             dest.Y - (mouseH - h) / 2,
             mouseW,
             mouseH);
@@ -815,21 +859,23 @@ sealed class EmptyOrder : Control
         g.PixelOffsetMode = PixelOffsetMode.HighQuality;
         g.Clear(Palette.Card);
 
-        int textBlock = 58;
-        int maxW = Math.Max(48, Width - 48);
-        int maxH = Math.Max(48, Height - textBlock - 28);
+        int textBlock = Px(58);
+        int maxW = Math.Max(Px(48), Width - Px(48));
+        int maxH = Math.Max(Px(48), Height - textBlock - Px(28));
         float scale = Math.Min(maxW / (float)Image.Width, maxH / (float)Image.Height);
         scale = Math.Min(scale, 1.15F) * 0.6F;
         int w = Math.Max(1, (int)(Image.Width * scale));
         int h = Math.Max(1, (int)(Image.Height * scale));
-        int block = h + 14 + textBlock;
-        int top = Math.Max(4, (Height - block) / 2);
-        g.DrawImage(Image, new Rectangle((Width - w) / 2 + 8, top, w, h));
+        int block = h + Px(14) + textBlock;
+        int top = Math.Max(Px(4), (Height - block) / 2);
+        g.DrawImage(Image, new Rectangle((Width - w) / 2 + Px(8), top, w, h));
 
-        int textTop = top + h + 14;
-        TextRenderer.DrawText(g, UiText.EmptyOrderTitle, Font, new Rectangle(0, textTop, Width, 24), Palette.Ink, TextFormatFlags.HorizontalCenter);
-        TextRenderer.DrawText(g, UiText.EmptyOrderHint, Font, new Rectangle(12, textTop + 26, Width - 24, 22), Palette.Muted, TextFormatFlags.HorizontalCenter | TextFormatFlags.EndEllipsis);
+        int textTop = top + h + Px(14);
+        TextRenderer.DrawText(g, UiText.EmptyOrderTitle, Font, new Rectangle(0, textTop, Width, Px(24)), Palette.Ink, TextFormatFlags.HorizontalCenter);
+        TextRenderer.DrawText(g, UiText.EmptyOrderHint, Font, new Rectangle(Px(12), textTop + Px(26), Width - Px(24), Px(22)), Palette.Muted, TextFormatFlags.HorizontalCenter | TextFormatFlags.EndEllipsis);
     }
+
+    int Px(int value) => UiScale.Px(value, DeviceDpi);
 }
 
 sealed class TrayMenu : ContextMenuStrip

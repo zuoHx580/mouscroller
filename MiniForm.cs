@@ -309,7 +309,7 @@ sealed class MiniForm : Form
                 return;
             }
 
-            using var fill = new SolidBrush(Palette.Primary);
+            using var fill = new SolidBrush(Palette.Mint);
             g.FillPath(fill, path);
             using var tick = new Pen(Color.White, Px(2)) { LineJoin = LineJoin.Round };
             g.DrawLines(tick, new Point[] {
