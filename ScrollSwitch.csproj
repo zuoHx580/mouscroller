@@ -1,0 +1,56 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <RootNamespace>ScrollSwitch</RootNamespace>
+    <AssemblyName>mouscroller</AssemblyName>
+    <ApplicationIcon>assets\app.ico</ApplicationIcon>
+    <AssemblyTitle>mouscroller</AssemblyTitle>
+    <Version>1.0.0</Version>
+    <FileVersion>1.0.0.0</FileVersion>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <Product>mouscroller</Product>
+    <Description>用鼠标滚轮在选定窗口之间循环切换</Description>
+    <LangVersion>latest</LangVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="AntdUI" Version="2.4.24" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="assets\mouse.png">
+      <LogicalName>ScrollSwitch.mouse.png</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="assets\empty.png">
+      <LogicalName>ScrollSwitch.empty.png</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="assets\nav-settings.png">
+      <LogicalName>ScrollSwitch.nav.settings.png</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="assets\nav-about.png">
+      <LogicalName>ScrollSwitch.nav.about.png</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="assets\icon-windows.png">
+      <LogicalName>ScrollSwitch.icon.windows.png</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="assets\icon-switch.png">
+      <LogicalName>ScrollSwitch.icon.switch.png</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="assets\icon-refresh.png">
+      <LogicalName>ScrollSwitch.icon.refresh.png</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="assets\logo.png">
+      <LogicalName>ScrollSwitch.logo.png</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="assets\background-bottom-left.png">
+      <LogicalName>ScrollSwitch.background.bottom-left.png</LogicalName>
+    </EmbeddedResource>
+  </ItemGroup>
+
+</Project>

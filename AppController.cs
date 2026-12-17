@@ -1,0 +1,245 @@
+namespace ScrollSwitch;
+
+sealed class AppController : IDisposable
+{
+    readonly MouseHook _hook;
+    readonly Dictionary<string, long> _hints = new();
+    Control? _invoker;
+    readonly System.Windows.Forms.Timer _focusTimer;
+    int _wheelAccum;
+    long _lastSwitchTick;
+    long _pendingFocusSince;
+    IntPtr _pendingFocus;
+    string? _lastForeground;
+
+    public AppController()
+    {
+        var loaded = AppConfigStore.Load();
+        Config = loaded.Config;
+        ConfigExisted = loaded.Existed;
+        Config.Enabled = Config.EnableOnStartup;
+        AppConfigStore.Save(Config);
+        _hook = new MouseHook(OnWheel);
+        try
+        {
+            WindowActivator.ReleaseTopmost(WindowEnumerator.GetAltTabWindows().Select(window => window.Hwnd));
+        }
+        catch
+        {
+            // 启动时清掉残留的总在最前即可，失败不影响钩子。
+        }
+        _focusTimer = new System.Windows.Forms.Timer { Interval = 40 };
+        _focusTimer.Tick += (_, _) => CompletePendingFocus();
+    }
+
+    public AppConfig Config { get; private set; }
+    public bool ConfigExisted { get; }
+    public string? HookError { get; private set; }
+    public event Action? Changed;
+
+    public void BindInvoker(Control invoker) => _invoker = invoker;
+
+    public bool InstallHook()
+    {
+        if (_hook.Install())
+            return true;
+
+        HookError = "无法安装鼠标钩子。";
+        return false;
+    }
+
+    public void SetEnabled(bool enabled)
+    {
+        if (Config.Enabled == enabled && Config.EnableOnStartup == enabled)
+            return;
+
+        Config.Enabled = enabled;
+        Config.EnableOnStartup = enabled;
+        AppConfigStore.Save(Config);
+        Changed?.Invoke();
+    }
+
+    public void SetEnableOnStartup(bool enable)
+    {
+        if (Config.EnableOnStartup == enable)
+            return;
+
+        Config.EnableOnStartup = enable;
+        AppConfigStore.Save(Config);
+    }
+
+    public void ReplaceCycle(IReadOnlyList<CycleEntry> entries, WheelTrigger trigger, bool loop)
+    {
+        var ids = new HashSet<string>(entries.Select(entry => entry.Id));
+        foreach (var key in _hints.Keys.Where(key => !ids.Contains(key)).ToArray())
+            _hints.Remove(key);
+
+        Config = new AppConfig
+        {
+            Enabled = Config.Enabled,
+            EnableOnStartup = Config.EnableOnStartup,
+            Loop = loop,
+            Trigger = AppConfig.FormatTrigger(trigger),
+            Cycle = entries.Select(entry => entry.Copy()).ToList()
+        };
+        AppConfigStore.Save(Config);
+        Changed?.Invoke();
+    }
+
+    public List<WindowInfo> GetLiveWindows() => WindowEnumerator.GetAltTabWindows();
+
+    public List<WindowInfo?> Resolve(IReadOnlyList<CycleEntry> entries, IReadOnlyList<WindowInfo> live) =>
+        CycleEngine.Resolve(entries, live, _hints);
+
+    public void RememberLiveTitles()
+    {
+        if (Config.Cycle.Count == 0)
+            return;
+
+        try
+        {
+            var live = WindowEnumerator.GetAltTabWindows();
+            var resolved = CycleEngine.Resolve(Config.Cycle, live, _hints);
+            bool changed = false;
+            for (int i = 0; i < Config.Cycle.Count && i < resolved.Count; i++)
+            {
+                var window = resolved[i];
+                if (window == null)
+                    continue;
+                var entry = Config.Cycle[i];
+                if (entry.Title == window.Title
+                    && entry.Left == window.Left
+                    && entry.Top == window.Top
+                    && entry.Width == window.Width
+                    && entry.Height == window.Height
+                    && string.Equals(entry.ClassName, window.ClassName, StringComparison.Ordinal))
+                    continue;
+
+                entry.Adopt(window);
+                changed = true;
+            }
+
+            if (changed)
+                AppConfigStore.Save(Config);
+        }
+        catch
+        {
+            // 退出时枚举失败不影响钩子卸载。
+        }
+    }
+
+    public void Dispose()
+    {
+        _focusTimer.Stop();
+        _focusTimer.Dispose();
+        RememberLiveTitles();
+        _hook.Dispose();
+    }
+
+    void QueueSwitch(int direction)
+    {
+        if (_invoker != null && _invoker.IsHandleCreated)
+            _invoker.BeginInvoke(new Action<int>(SwitchNow), direction);
+        else
+            SwitchNow(direction);
+    }
+
+    void SwitchNow(int direction)
+    {
+        var cycle = Config.Cycle.Select(entry => entry.Copy()).ToArray();
+        if (cycle.Length < 2)
+            return;
+
+        var live = WindowEnumerator.GetAltTabWindows();
+        var resolved = CycleEngine.Resolve(cycle, live, _hints);
+        var ordered = resolved.Where(window => window != null).Select(window => window!).ToList();
+        if (ordered.Count < 2)
+            return;
+
+        var foreground = NativeMethods.GetForegroundWindow();
+        var current = ordered.FirstOrDefault(window => window.Hwnd == foreground
+            || NativeMethods.GetAncestor(foreground, NativeMethods.GA_ROOT) == window.Hwnd);
+        int index = CycleEngine.StepIndex(ordered, current?.Hwnd ?? foreground, direction, Config.Loop);
+        if (index < 0)
+            return;
+
+        var target = ordered[index].Hwnd;
+        var handles = ordered.Select(window => window.Hwnd).ToArray();
+        if (WindowActivator.Activate(target, handles) && !NativeMethods.IsKeyDown(NativeMethods.VK_MENU))
+        {
+            _pendingFocus = IntPtr.Zero;
+            _focusTimer.Stop();
+            return;
+        }
+
+        _pendingFocus = target;
+        _pendingFocusSince = Environment.TickCount64;
+        _focusTimer.Start();
+    }
+
+    void CompletePendingFocus()
+    {
+        if (_pendingFocus == IntPtr.Zero || !NativeMethods.IsWindow(_pendingFocus))
+        {
+            _focusTimer.Stop();
+            return;
+        }
+
+        if (NativeMethods.IsKeyDown(NativeMethods.VK_MENU))
+        {
+            if (Environment.TickCount64 - _pendingFocusSince > 8000)
+            {
+                _pendingFocus = IntPtr.Zero;
+                _focusTimer.Stop();
+            }
+
+            return;
+        }
+
+        var hwnd = _pendingFocus;
+        _pendingFocus = IntPtr.Zero;
+        _focusTimer.Stop();
+        WindowActivator.Activate(hwnd, [hwnd]);
+    }
+
+    bool OnWheel(int delta)
+    {
+        if (!Config.Enabled)
+            return false;
+
+        var trigger = Config.GetTrigger();
+        if (trigger == WheelTrigger.AltWheel && !NativeMethods.IsKeyDown(NativeMethods.VK_MENU))
+            return false;
+
+        var cycle = Config.Cycle.Select(entry => entry.Copy()).ToArray();
+        if (cycle.Length < 2)
+            return false;
+
+        string? foreground = WindowEnumerator.GetForegroundProcessName();
+        if (foreground == null)
+            return false;
+        if (!cycle.Any(entry => entry.ProcessName.Equals(foreground, StringComparison.OrdinalIgnoreCase)))
+            return false;
+
+        if (!string.Equals(_lastForeground, foreground, StringComparison.OrdinalIgnoreCase))
+        {
+            _lastForeground = foreground;
+            _wheelAccum = 0;
+        }
+
+        _wheelAccum += delta;
+        if (Math.Abs(_wheelAccum) < 120)
+            return true;
+
+        int direction = _wheelAccum > 0 ? -1 : 1;
+        _wheelAccum = 0;
+
+        long now = Environment.TickCount64;
+        if (now - _lastSwitchTick < 80)
+            return true;
+
+        _lastSwitchTick = now;
+        QueueSwitch(direction);
+        return true;
+    }
+}
