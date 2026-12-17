@@ -40,12 +40,18 @@ static class UiText
     public static string Trigger => Pick("触发方式：", "Trigger:");
     public static string AfterEnd => Pick("到头之后：", "At ends:");
     public static string Startup => Pick("启动/关闭：", "Startup:");
+    public static string ShowMini => Pick("显示迷你窗：", "Show mini window:");
     public static string Language => Pick("语言：", "Language:");
     public static string LanguageSystem => Pick("跟随系统", "System");
     public static string LanguageZh => "中文";
     public static string LanguageEn => "English";
     public static string MoveUp => Pick("上移", "Up");
     public static string MoveDown => Pick("下移", "Down");
+    public static string Rename => Pick("重命名", "Rename");
+    public static string RenameWindow => Pick("重命名窗口", "Rename window");
+    public static string AliasHint => Pick("仅更改显示名称，留空恢复默认名称。", "Display name only. Leave blank to restore the default.");
+    public static string Save => Pick("保存", "Save");
+    public static string Cancel => Pick("取消", "Cancel");
     public static string Remove => Pick("移除", "Remove");
     public static string Clear => Pick("清空", "Clear");
     public static string ColumnWindow => Pick("窗口", "Window");
@@ -56,19 +62,25 @@ static class UiText
     public static string AboutTray => Pick("关闭窗口后程序仍留在托盘，可从托盘图标再次打开。", "The app stays in the tray after you close this window.");
     public static string EmptyOrderTitle => Pick("还没有勾选窗口", "Nothing selected");
     public static string EmptyOrderHint => Pick("请先在左侧选择窗口加入切换顺序", "Select windows on the left.");
-    public static string TrayOpen => Pick("打开", "Open");
+    public static string TrayOpen => Pick("打开设置", "Open settings");
+    public static string TrayShowMini => Pick("显示迷你窗", "Show mini window");
+    public static string TrayHideMini => Pick("隐藏迷你窗", "Hide mini window");
     public static string TrayEnable => Pick("启用", "Enable");
     public static string TrayPause => Pick("关闭", "Pause");
     public static string TrayExit => Pick("退出", "Exit");
     public static string HookFailed => Pick("无法安装鼠标钩子。", "Could not install the mouse hook.");
-    public static string StatusHint => Pick("勾选至少两个已打开的窗口。更改会立即保存。", "Select at least two open windows. Changes save immediately.");
+    public static string StatusHint => Pick("左侧添加窗口，右侧勾选参与切换的窗口。", "Add windows on the left. Check which ones to cycle on the right.");
     public static string StatusRefreshed => Pick("列表已刷新，更改会立即生效。", "List refreshed. Changes apply immediately.");
     public static string StatusStartupOn => Pick("下次启动程序时会开启滚轮切换。", "Wheel switching turns on the next time the app starts.");
     public static string StatusStartupOff => Pick("下次启动程序时滚轮切换保持暂停，可在托盘菜单里点「启用」。", "Wheel switching stays paused. Choose Enable in the tray.");
-    public static string StatusNeedTwo => Pick("至少勾选两个已打开的窗口后，滚轮才会开始切换。", "Select at least two open windows before scrolling can switch.");
+    public static string StatusNeedTwo => Pick("请在切换顺序中勾选至少两个已打开的窗口。", "Check at least two open windows in the switch order.");
 
     public static string WindowCount(int count) => _english ? $"Windows ({count})" : $"当前窗口（{count}）";
-    public static string OrderCount(int count) => _english ? $"Order ({count})" : $"切换顺序（{count}）";
+    public static string OrderCount(int active, int total)
+    {
+        string count = active == total ? total.ToString() : $"{active}/{total}";
+        return _english ? $"Order ({count})" : $"切换顺序（{count}）";
+    }
     public static string MinimizedTitle(string title) => _english ? $"{title} (minimized)" : $"{title}（最小化）";
 
     public static string OrderStatus(bool open, bool minimized)

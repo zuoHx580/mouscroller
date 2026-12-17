@@ -10,7 +10,7 @@ sealed class AppController : IDisposable
     long _lastSwitchTick;
     long _pendingFocusSince;
     IntPtr _pendingFocus;
-    string? _lastForeground;
+    IntPtr _lastForeground;
 
     public AppController()
     {
@@ -34,11 +34,12 @@ sealed class AppController : IDisposable
         _focusTimer.Tick += (_, _) => CompletePendingFocus();
     }
 
-    public AppConfig Config { get; private set; }
+    public AppConfig Config { get; }
     public bool ConfigExisted { get; }
     public bool HookFailed { get; private set; }
     public string? HookError => HookFailed ? UiText.HookFailed : null;
     public event Action? Changed;
+    public event Action? WheelScrolled;
 
     public void BindInvoker(Control invoker) => _invoker = invoker;
 
@@ -89,21 +90,52 @@ sealed class AppController : IDisposable
         AppConfigStore.Save(Config);
     }
 
+    public void SetMiniVisible(bool visible)
+    {
+        if (Config.ShowMini == visible)
+            return;
+
+        Config.ShowMini = visible;
+        AppConfigStore.Save(Config);
+        Changed?.Invoke();
+    }
+
+    public void SaveMiniLocation(Point location)
+    {
+        if (Config.MiniLocation == location)
+            return;
+
+        Config.MiniLocation = location;
+        AppConfigStore.Save(Config);
+    }
+
+    public void SetParticipation(string id, bool participates)
+    {
+        var entry = Config.Cycle.Find(item => item.Id == id);
+        if (entry == null || entry.Participates == participates)
+            return;
+
+        entry.Participates = participates;
+        SaveCycle();
+    }
+
     public void ReplaceCycle(IReadOnlyList<CycleEntry> entries, WheelTrigger trigger, bool loop)
     {
         var ids = new HashSet<string>(entries.Select(entry => entry.Id));
         foreach (var key in _hints.Keys.Where(key => !ids.Contains(key)).ToArray())
             _hints.Remove(key);
 
-        Config = new AppConfig
-        {
-            Enabled = Config.Enabled,
-            EnableOnStartup = Config.EnableOnStartup,
-            Loop = loop,
-            Trigger = AppConfig.FormatTrigger(trigger),
-            Language = Config.Language,
-            Cycle = entries.Select(entry => entry.Copy()).ToList()
-        };
+        Config.Loop = loop;
+        Config.Trigger = AppConfig.FormatTrigger(trigger);
+        Config.Cycle = entries.Select(entry => entry.Copy()).ToList();
+        SaveCycle();
+    }
+
+    void SaveCycle()
+    {
+        _wheelAccum = 0;
+        _pendingFocus = IntPtr.Zero;
+        _focusTimer.Stop();
         AppConfigStore.Save(Config);
         Changed?.Invoke();
     }
@@ -166,27 +198,44 @@ sealed class AppController : IDisposable
             SwitchNow(direction);
     }
 
+    public void ActivateEntry(string id)
+    {
+        var cycle = Config.Cycle;
+        int index = cycle.FindIndex(entry => entry.Id == id);
+        if (index < 0)
+            return;
+
+        // Re-resolve the full list so a stale handle or another window of the same app isn't used.
+        var resolved = Resolve(cycle, GetLiveWindows());
+        if (resolved[index] is WindowInfo window)
+            ActivateTarget(window.Hwnd, [window.Hwnd]);
+    }
+
     void SwitchNow(int direction)
     {
         var cycle = Config.Cycle.Select(entry => entry.Copy()).ToArray();
-        if (cycle.Length < 2)
+        if (!Config.Enabled || cycle.Count(entry => entry.Participates) < 2)
             return;
 
         var live = WindowEnumerator.GetAltTabWindows();
         var resolved = CycleEngine.Resolve(cycle, live, _hints);
-        var ordered = resolved.Where(window => window != null).Select(window => window!).ToList();
+        var ordered = CycleEngine.Participants(cycle, resolved);
         if (ordered.Count < 2)
             return;
 
-        var foreground = NativeMethods.GetForegroundWindow();
-        var current = ordered.FirstOrDefault(window => window.Hwnd == foreground
-            || NativeMethods.GetAncestor(foreground, NativeMethods.GA_ROOT) == window.Hwnd);
-        int index = CycleEngine.StepIndex(ordered, current?.Hwnd ?? foreground, direction, Config.Loop);
+        var foreground = NativeMethods.GetAncestor(NativeMethods.GetForegroundWindow(), NativeMethods.GA_ROOT);
+        int source = resolved.FindIndex(window => window?.Hwnd == foreground);
+        if (source >= 0 && !cycle[source].Participates)
+            return;
+        int index = CycleEngine.StepIndex(ordered, foreground, direction, Config.Loop);
         if (index < 0)
             return;
 
-        var target = ordered[index].Hwnd;
-        var handles = ordered.Select(window => window.Hwnd).ToArray();
+        ActivateTarget(ordered[index].Hwnd, ordered.Select(window => window.Hwnd).ToArray());
+    }
+
+    void ActivateTarget(IntPtr target, IReadOnlyList<IntPtr> handles)
+    {
         if (WindowActivator.Activate(target, handles) && !NativeMethods.IsKeyDown(NativeMethods.VK_MENU))
         {
             _pendingFocus = IntPtr.Zero;
@@ -226,6 +275,8 @@ sealed class AppController : IDisposable
 
     bool OnWheel(int delta)
     {
+        WheelScrolled?.Invoke();
+
         if (!Config.Enabled)
             return false;
 
@@ -233,17 +284,22 @@ sealed class AppController : IDisposable
         if (trigger == WheelTrigger.AltWheel && !NativeMethods.IsKeyDown(NativeMethods.VK_MENU))
             return false;
 
-        var cycle = Config.Cycle.Select(entry => entry.Copy()).ToArray();
-        if (cycle.Length < 2)
+        var cycle = Config.Cycle;
+        if (cycle.Count(entry => entry.Participates) < 2)
             return false;
 
-        string? foreground = WindowEnumerator.GetForegroundProcessName();
-        if (foreground == null)
-            return false;
-        if (!cycle.Any(entry => entry.ProcessName.Equals(foreground, StringComparison.OrdinalIgnoreCase)))
+        var foreground = NativeMethods.GetAncestor(NativeMethods.GetForegroundWindow(), NativeMethods.GA_ROOT);
+        string? process = WindowEnumerator.GetProcessName(foreground);
+        if (process == null || !cycle.Any(entry => entry.Participates &&
+            entry.ProcessName.Equals(process, StringComparison.OrdinalIgnoreCase)))
             return false;
 
-        if (!string.Equals(_lastForeground, foreground, StringComparison.OrdinalIgnoreCase))
+        // A process can own both checked and unchecked windows. Do not swallow the latter's wheel input.
+        if (cycle.Any(entry => !entry.Participates && _hints.TryGetValue(entry.Id, out var hwnd)
+            && hwnd == foreground.ToInt64() && entry.ProcessName.Equals(process, StringComparison.OrdinalIgnoreCase)))
+            return false;
+
+        if (_lastForeground != foreground)
         {
             _lastForeground = foreground;
             _wheelAccum = 0;

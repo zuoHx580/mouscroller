@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="188" viewBox="0 0 240 188">
+  <title>Mouse and scroll wheel</title>
+  <defs>
+    <radialGradient id="shadow" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#637071" stop-opacity=".46"/>
+      <stop offset=".45" stop-color="#788383" stop-opacity=".25"/>
+      <stop offset=".77" stop-color="#889191" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="side" x1="0%" y1="100%" x2="90%" y2="0%">
+      <stop offset="0" stop-color="#CFD2D0"/>
+      <stop offset=".4" stop-color="#BEC4C3"/>
+      <stop offset="1" stop-color="#C5CBCA"/>
+    </linearGradient>
+    <linearGradient id="shell" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0" stop-color="#FFFEFC"/>
+      <stop offset=".5" stop-color="#FBF9F7"/>
+      <stop offset="1" stop-color="#F8F6F3"/>
+    </linearGradient>
+    <linearGradient id="rubber" x1="0%" y1="0%" x2="70%" y2="100%">
+      <stop offset="0" stop-color="#C0C7C6"/>
+      <stop offset="1" stop-color="#A6AFAF"/>
+    </linearGradient>
+    <radialGradient id="halo" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#6CD8B2" stop-opacity=".98"/>
+      <stop offset=".32" stop-color="#6CD8B2" stop-opacity=".48"/>
+      <stop offset=".55" stop-color="#6CD8B2" stop-opacity=".14"/>
+      <stop offset=".8" stop-color="#6CD8B2" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <g id="mouse">
+    <ellipse cx="124" cy="114" rx="110" ry="64" transform="rotate(-32 124 114)" fill="url(#shadow)"/>
+    <path fill="url(#side)" d="M59 148 C77 165 98 170 121 161
+      C132 157 164 133 179 120 C191 110 194 96 193 78
+      Q193 69 187 63 L101 99 Z"/>
+    <path fill="#F0EFED" d="M48 113 Q39 132 55 146 C69 160 96 164 115 154
+      C131 146 137 129 153 111 C175 86 192 81 189 66
+      Q184 49 163 41 L133 46 Z"/>
+    <path fill="url(#shell)" d="M59 148 C37 133 39 115 59 90
+      C78 67 111 33 133 31.5 Q146 30 159 37 Q164 40 163 41.5
+      C144 45 123 61 106 79 C83 103 62 132 59 148 Z"/>
+    <path fill="url(#shell)" d="M63 150 C65 134 90 100 110 80
+      C132 57 154 42 168 44.5 C178 46 193 60 188.5 73
+      C186 80 173 86 156 105 C139 123 132 142 116 151
+      C101 159 78 158 63 150 Z"/>
+    <path fill="#D3D7D6" d="M108 78 Q136 47 161 44 Q139 50 110 81 Z"/>
+    <path fill="none" stroke="#B6BEBE" stroke-width="3.6" stroke-linecap="round"
+          d="M73 124 Q91 95 115 71.5"/>
+    <g id="wheel">
+      <path fill="url(#rubber)" d="M124 57 C131 48 143 40 150 44
+        Q152 45 152 47 Q158 49 153.5 54 Q145 58 136 65
+        C129 68 120 64 124 57 Z"/>
+      <path fill="#C8CECD" fill-opacity=".45" d="M126 63 Q143 46 152 47 Q143 49 130 64 Z"/>
+    </g>
+    <g fill="none" stroke="#99A9AB" stroke-width="5" stroke-linecap="round">
+      <path d="M188 11 L188.5 25 M216 17.5 L205 31.5 M227 42.5 L212 45.5"/>
+    </g>
+  </g>
+
+  <g id="wheel-glow" opacity="0">
+    <ellipse cx="139" cy="54.5" rx="30" ry="16" transform="rotate(-33 139 54.5)" fill="url(#halo)"/>
+    <path fill="#6CD8B2"
+          d="M124 57 C131 48 143 40 150 44
+             Q152 45 152 47 Q158 49 153.5 54 Q145 58 136 65
+             C129 68 120 64 124 57 Z"/>
+  </g>
+</svg>

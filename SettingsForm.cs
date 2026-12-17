@@ -9,6 +9,7 @@ sealed class SettingsForm : Form
     bool _suppress;
     bool _ready;
     bool _handlingCheck;
+    bool _orderCheckPending;
 
     readonly AntdUI.Input _search = new()
     {
@@ -43,7 +44,8 @@ sealed class SettingsForm : Form
         RowHeight = 40,
         EmptyHeader = true,
         EmptyText = "",
-        Gap = 8,
+        Gap = 4,
+        ShowCheckBg = false,
         HandShortcutKeys = false,
         AutoSizeColumnsMode = AntdUI.ColumnsMode.Fill,
         BackColor = Palette.Card,
@@ -60,28 +62,32 @@ sealed class SettingsForm : Form
     readonly AntdUI.Radio _langZh = new() { AutoSize = true, ForeColor = Palette.Ink };
     readonly AntdUI.Radio _langEn = new() { AutoSize = true, ForeColor = Palette.Ink };
     readonly MorandiToggle _enableOnStartup = new() { Checked = true };
+    readonly MorandiToggle _showMini = new();
     readonly AntdUI.Label _startupTitle = OptionLabel("");
+    readonly AntdUI.Label _showMiniTitle = OptionLabel("");
     readonly AntdUI.Label _triggerTitle = OptionLabel("");
     readonly AntdUI.Label _loopTitle = OptionLabel("");
     readonly AntdUI.Label _languageTitle = OptionLabel("");
     readonly AntdUI.Label _status = new() { AutoSize = true, ForeColor = Palette.Muted, Font = new Font("Microsoft YaHei UI", 8.5F) };
     readonly AntdUI.Button _up = ActionButton("");
     readonly AntdUI.Button _down = ActionButton("");
+    readonly AntdUI.Button _rename = ActionButton("");
     readonly AntdUI.Button _remove = ActionButton("");
     readonly AntdUI.Button _clear = ActionButton("");
     readonly AntdUI.Label _windowCount = TitleLabel("");
     readonly AntdUI.Label _orderCount = TitleLabel("");
     readonly AntdUI.Label _aboutTitle = TitleLabel("");
-    readonly AntdUI.Label _aboutVersion = BodyLabel("mouscroller  1.0.1");
+    readonly AntdUI.Label _aboutVersion = BodyLabel($"mouscroller  {typeof(SettingsForm).Assembly.GetName().Version!.ToString(3)}");
     readonly AntdUI.Label _aboutDesc = BodyLabel("");
     readonly AntdUI.Label _aboutTray = BodyLabel("");
     readonly AntdUI.Column _colWindowTitle = new("Title", "") { Width = "52%", Ellipsis = true, LineBreak = false };
     readonly AntdUI.Column _colWindowProcess = new("Process", "") { Width = "36%", Ellipsis = true, LineBreak = false };
     readonly AntdUI.Column _colOrderNo = new("No", "") { Width = "14%", Align = AntdUI.ColumnAlign.Center };
-    readonly AntdUI.Column _colOrderTitle = new("Title", "") { Width = "40%", Ellipsis = true, LineBreak = false };
-    readonly AntdUI.Column _colOrderProcess = new("Process", "") { Width = "28%", Ellipsis = true, LineBreak = false };
+    readonly AntdUI.Column _colOrderTitle = new("Title", "") { Width = "34%", Ellipsis = true, LineBreak = false };
+    readonly AntdUI.Column _colOrderProcess = new("Process", "") { Width = "24%", Ellipsis = true, LineBreak = false };
     readonly AntdUI.Column _colOrderStatus = new("Status", "") { Width = "18%", LineBreak = false };
     StatusKind _statusKind = StatusKind.Hint;
+    readonly ArtPanel _art = new();
     readonly Panel _settingsPage = new() { Dock = DockStyle.Fill, BackColor = Palette.Page };
     readonly Panel _aboutPage = new() { Dock = DockStyle.Fill, BackColor = Palette.Page, Visible = false };
     readonly NavButton _navSettings = new("", NavGlyph.Settings) { Dock = DockStyle.Fill, Selected = true };
@@ -109,6 +115,7 @@ sealed class SettingsForm : Form
         LoadState();
         ApplyTexts();
         _controller.Changed += OnControllerChanged;
+        _controller.WheelScrolled += _art.PulseWheel;
         UiText.Changed += OnUiTextChanged;
         _ready = true;
     }
@@ -169,13 +176,25 @@ sealed class SettingsForm : Form
         _langZh.CheckedChanged += (_, e) => OnLanguagePick(_langZh, "zh", e.Value);
         _langEn.CheckedChanged += (_, e) => OnLanguagePick(_langEn, "en", e.Value);
         _enableOnStartup.CheckedChanged += (_, _) => OnStartupSwitchChanged();
+        _showMini.CheckedChanged += (_, _) =>
+        {
+            if (_ready && !_suppress)
+                _controller.SetMiniVisible(_showMini.Checked);
+        };
         _search.TextChanged += (_, _) => RebuildWindows();
         _windows.CheckedChanged += Windows_Checked;
         _windows.CellClick += Windows_CellClick;
         _order.SelectIndexChanged += (_, _) => UpdateOrderButtons();
+        _order.CheckedChanged += Order_Checked;
         _order.SetRowStyle += Order_SetRowStyle;
+        _order.CellDoubleClick += (_, e) =>
+        {
+            if (e.Record is OrderRow row && e.Column == _colOrderTitle)
+                RenameEntry(_entries.IndexOf(row.Source));
+        };
         _up.Click += (_, _) => MoveSelected(-1);
         _down.Click += (_, _) => MoveSelected(1);
+        _rename.Click += (_, _) => RenameEntry(SelectedEntryIndex);
         _remove.Click += (_, _) => RemoveSelected();
         _clear.Click += (_, _) => ClearSelected();
         ShowPage(0);
@@ -289,8 +308,7 @@ sealed class SettingsForm : Form
     AntdUI.Panel BuildOptions()
     {
         var card = Card(Padding.Empty);
-        var art = new ArtPanel();
-        card.Controls.Add(art);
+        card.Controls.Add(_art);
 
         var stack = new ClearLayout
         {
@@ -309,7 +327,7 @@ sealed class SettingsForm : Form
         stack.Controls.Add(OptionRow(_triggerTitle, _altWheel, _directWheel), 0, 1);
         stack.Controls.Add(OptionRow(_loopTitle, _loopOn, _loopOff), 0, 2);
         stack.Controls.Add(LanguageRow(), 0, 3);
-        art.Controls.Add(stack);
+        _art.Controls.Add(stack);
         return card;
     }
 
@@ -319,17 +337,20 @@ sealed class SettingsForm : Form
         {
             Dock = DockStyle.Fill,
             Margin = Padding.Empty,
-            ColumnCount = 3,
+            ColumnCount = 4,
             RowCount = 1
         };
         row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 108));
-        row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 48));
+        row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 150));
+        row.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         row.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         PlaceOption(row, _startupTitle, 0, 0);
-        _enableOnStartup.Margin = Padding.Empty;
-        _enableOnStartup.Dock = DockStyle.Fill;
-        row.Controls.Add(_enableOnStartup, 1, 0);
+        PlaceOption(row, _enableOnStartup, 1, 0);
+        _showMiniTitle.Anchor = AnchorStyles.Left;
+        _showMiniTitle.Margin = new Padding(0, 0, 20, 0);
+        row.Controls.Add(_showMiniTitle, 2, 0);
+        PlaceOption(row, _showMini, 3, 0);
         return row;
     }
 
@@ -376,13 +397,31 @@ sealed class SettingsForm : Form
     static void PlaceOption(TableLayoutPanel grid, Control control, int column, int row)
     {
         control.Margin = Padding.Empty;
-        control.Dock = DockStyle.Fill;
-        control.AutoSize = false;
-        if (control is AntdUI.Radio radio)
+        if (control is MorandiToggle)
+            control.Anchor = AnchorStyles.Left;
+        else if (control is AntdUI.Radio radio)
+        {
+            radio.AutoSize = false;
+            radio.Dock = DockStyle.None;
+            radio.Anchor = AnchorStyles.Left;
+            radio.Cursor = Cursors.Hand;
             radio.TextAlign = ContentAlignment.MiddleLeft;
-        if (control is AntdUI.Label label)
+            FitRadio(radio);
+        }
+        else if (control is AntdUI.Label label)
+        {
+            label.AutoSize = false;
+            label.Dock = DockStyle.Fill;
             label.TextAlign = ContentAlignment.MiddleLeft;
+        }
+
         grid.Controls.Add(control, column, row);
+    }
+
+    static void FitRadio(AntdUI.Radio radio)
+    {
+        int textWidth = TextRenderer.MeasureText(radio.Text, radio.Font).Width;
+        radio.Size = new Size(Math.Max(28, textWidth + 28), 32);
     }
 
     Control BuildWindowPane()
@@ -444,18 +483,24 @@ sealed class SettingsForm : Form
         pane.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         pane.RowStyles.Add(new RowStyle(SizeType.Absolute, 48));
 
-        var header = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, BackColor = Palette.Card, Margin = Padding.Empty };
+        var header = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, BackColor = Palette.Card, Margin = Padding.Empty };
         header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 33));
         header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 88));
         header.Controls.Add(new BadgeIcon(BadgeIcon.Switch) { Dock = DockStyle.Fill }, 0, 0);
         _orderCount.AutoSize = false;
         _orderCount.Margin = Padding.Empty;
         _orderCount.Dock = DockStyle.Fill;
         _orderCount.TextAlign = ContentAlignment.MiddleLeft;
         header.Controls.Add(_orderCount, 1, 0);
+        _rename.Anchor = AnchorStyles.Right;
+        _rename.Margin = Padding.Empty;
+        _rename.Width = 88;
+        header.Controls.Add(_rename, 2, 0);
         pane.Controls.Add(header, 0, 0);
 
         var orderColumns = new AntdUI.ColumnCollection();
+        orderColumns.Add(new AntdUI.ColumnCheck(nameof(OrderRow.Participates)) { Width = "10%" });
         orderColumns.Add(_colOrderNo);
         orderColumns.Add(_colOrderTitle);
         orderColumns.Add(_colOrderProcess);
@@ -544,6 +589,7 @@ sealed class SettingsForm : Form
         _directWheel.Checked = direct;
         _altWheel.Checked = !direct;
         _enableOnStartup.Checked = _controller.Config.EnableOnStartup;
+        _showMini.Checked = _controller.Config.ShowMini;
         _loopOn.Checked = _controller.Config.Loop;
         _loopOff.Checked = !_controller.Config.Loop;
         _suppress = false;
@@ -556,7 +602,7 @@ sealed class SettingsForm : Form
     {
         _controller.RememberLiveTitles();
         _live = _controller.GetLiveWindows();
-        int selected = keepScroll ? _order.SelectedIndex : -1;
+        int selected = keepScroll ? SelectedEntryIndex : -1;
         RebuildWindows();
         RebuildOrder(selected);
         SetStatus(StatusKind.Refreshed);
@@ -590,6 +636,9 @@ sealed class SettingsForm : Form
         _windowCount.Text = UiText.WindowCount(_live.Count);
     }
 
+    // AntdUI includes the header at row 0; _entries contains only data rows.
+    int SelectedEntryIndex => _order.SelectedIndex > 0 ? _order.SelectedIndex - 1 : -1;
+
     void RebuildOrder(int selectIndex)
     {
         var resolved = _controller.Resolve(_entries, _live);
@@ -607,8 +656,9 @@ sealed class SettingsForm : Form
 
             rows.Add(new OrderRow
             {
+                Participates = entry.Participates,
                 No = (i + 1).ToString(),
-                Title = title,
+                Title = entry.Alias ?? title,
                 Process = entry.ProcessName,
                 Status = UiText.OrderStatus(window != null, window?.IsMinimized == true),
                 Missing = window == null,
@@ -620,17 +670,37 @@ sealed class SettingsForm : Form
         _order.DataSource = rows;
         if (selectIndex >= 0 && selectIndex < rows.Count)
         {
-            _order.SelectedIndex = selectIndex;
-            _order.ScrollLine(selectIndex, true);
+            int rowIndex = selectIndex + 1;
+            _order.SelectedIndex = rowIndex;
+            _order.ScrollLine(rowIndex, true);
         }
         _suppress = false;
-        _orderCount.Text = UiText.OrderCount(_entries.Count);
+        _orderCount.Text = UiText.OrderCount(_entries.Count(entry => entry.Participates), _entries.Count);
         bool empty = rows.Count == 0;
         _order.Visible = !empty;
         _orderEmpty.Visible = empty;
         if (empty)
             _orderEmpty.Invalidate();
         UpdateOrderButtons();
+    }
+
+    void Order_Checked(object? sender, AntdUI.TableCheckEventArgs e)
+    {
+        if (_suppress || !_ready || e.Record is not OrderRow row)
+            return;
+
+        row.Source.Participates = e.Value;
+        // AntdUI raises one event per row for a header click. Save once after the batch
+        // and rebind to refresh the header's checked/indeterminate state.
+        if (_orderCheckPending)
+            return;
+        _orderCheckPending = true;
+        BeginInvoke(() =>
+        {
+            _orderCheckPending = false;
+            RebuildOrder(SelectedEntryIndex);
+            Commit();
+        });
     }
 
     void Windows_Checked(object? sender, AntdUI.TableCheckEventArgs e)
@@ -667,7 +737,7 @@ sealed class SettingsForm : Form
 
     AntdUI.Table.CellStyleInfo? Order_SetRowStyle(object sender, AntdUI.TableSetRowStyleEventArgs e)
     {
-        if (e.Record is OrderRow row && row.Missing)
+        if (e.Record is OrderRow row && (row.Missing || !row.Source.Participates))
             return new AntdUI.Table.CellStyleInfo { ForeColor = Color.Gray };
         return null;
     }
@@ -703,7 +773,7 @@ sealed class SettingsForm : Form
 
     void MoveSelected(int delta)
     {
-        int index = _order.SelectedIndex;
+        int index = SelectedEntryIndex;
         if (index < 0 || index >= _entries.Count)
             return;
 
@@ -718,9 +788,82 @@ sealed class SettingsForm : Form
         Commit();
     }
 
+    void RenameEntry(int index)
+    {
+        if (index < 0 || index >= _entries.Count)
+            return;
+
+        var entry = _entries[index];
+        using var dialog = new Form
+        {
+            Text = UiText.RenameWindow,
+            Font = Font,
+            BackColor = Palette.Card,
+            FormBorderStyle = FormBorderStyle.FixedDialog,
+            StartPosition = FormStartPosition.CenterParent,
+            ShowInTaskbar = false,
+            MinimizeBox = false,
+            MaximizeBox = false,
+            ClientSize = new Size(400, 174)
+        };
+        dialog.SuspendLayout();
+        dialog.AutoScaleDimensions = new SizeF(96F, 96F);
+        dialog.AutoScaleMode = AutoScaleMode.Dpi;
+        var original = new Label
+        {
+            Text = string.IsNullOrWhiteSpace(entry.Title) ? entry.ProcessName : entry.Title,
+            UseMnemonic = false,
+            AutoEllipsis = true,
+            ForeColor = Palette.Ink,
+            Bounds = new Rectangle(20, 16, 360, 22)
+        };
+        var input = new AntdUI.Input
+        {
+            Text = entry.Alias ?? "",
+            PlaceholderText = original.Text,
+            AccessibleName = UiText.RenameWindow,
+            AllowClear = true,
+            Radius = 12,
+            Bounds = new Rectangle(16, 40, 368, 42)
+        };
+        var hint = new AntdUI.Label
+        {
+            Text = UiText.AliasHint,
+            ForeColor = Palette.Muted,
+            TextAlign = ContentAlignment.MiddleLeft,
+            Bounds = new Rectangle(20, 88, 360, 24)
+        };
+        var cancel = ActionButton(UiText.Cancel);
+        cancel.Location = new Point(220, 122);
+        cancel.DialogResult = DialogResult.Cancel;
+        var save = ActionButton(UiText.Save);
+        save.Location = new Point(304, 122);
+        save.Type = AntdUI.TTypeMini.Primary;
+        save.DialogResult = DialogResult.OK;
+        dialog.Controls.AddRange([original, input, hint, cancel, save]);
+        dialog.AcceptButton = save;
+        dialog.CancelButton = cancel;
+        dialog.ResumeLayout();
+        dialog.Shown += (_, _) =>
+        {
+            input.Focus();
+            input.SelectAll();
+        };
+        if (dialog.ShowDialog(this) != DialogResult.OK)
+            return;
+
+        var previous = entry.Alias;
+        entry.Alias = input.Text;
+        if (entry.Alias == previous)
+            return;
+
+        RebuildOrder(index);
+        Commit();
+    }
+
     void RemoveSelected()
     {
-        int index = _order.SelectedIndex;
+        int index = SelectedEntryIndex;
         if (index < 0 || index >= _entries.Count)
             return;
 
@@ -791,15 +934,19 @@ sealed class SettingsForm : Form
     {
         var trigger = _directWheel.Checked ? WheelTrigger.Wheel : WheelTrigger.AltWheel;
         _controller.ReplaceCycle(_entries, trigger, _loopOn.Checked);
-        SetStatus(_entries.Count < 2 ? StatusKind.NeedTwo : StatusKind.Applied);
+        UpdateCycleStatus();
     }
+
+    void UpdateCycleStatus() =>
+        SetStatus(_entries.Count(entry => entry.Participates) < 2 ? StatusKind.NeedTwo : StatusKind.Applied);
 
     void UpdateOrderButtons()
     {
-        int index = _order.SelectedIndex;
+        int index = SelectedEntryIndex;
         bool hasSelection = index >= 0 && index < _entries.Count;
         _up.Enabled = hasSelection && index > 0;
         _down.Enabled = hasSelection && index < _entries.Count - 1;
+        _rename.Enabled = hasSelection;
         _remove.Enabled = hasSelection;
         _clear.Enabled = _entries.Count > 0;
     }
@@ -866,12 +1013,22 @@ sealed class SettingsForm : Form
         _langSystem.Text = UiText.LanguageSystem;
         _langZh.Text = UiText.LanguageZh;
         _langEn.Text = UiText.LanguageEn;
+        FitRadio(_altWheel);
+        FitRadio(_directWheel);
+        FitRadio(_loopOn);
+        FitRadio(_loopOff);
+        FitRadio(_langSystem);
+        FitRadio(_langZh);
+        FitRadio(_langEn);
         _startupTitle.Text = UiText.Startup;
+        _showMiniTitle.Text = UiText.ShowMini;
+        _showMini.AccessibleName = UiText.TrayShowMini;
         _triggerTitle.Text = UiText.Trigger;
         _loopTitle.Text = UiText.AfterEnd;
         _languageTitle.Text = UiText.Language;
         _up.Text = UiText.MoveUp;
         _down.Text = UiText.MoveDown;
+        _rename.Text = UiText.Rename;
         _remove.Text = UiText.Remove;
         _clear.Text = UiText.Clear;
         _aboutTitle.Text = UiText.About;
@@ -895,7 +1052,7 @@ sealed class SettingsForm : Form
         if (_ready)
         {
             RebuildWindows();
-            RebuildOrder(_order.SelectedIndex);
+            RebuildOrder(SelectedEntryIndex);
         }
 
         _windows.Invalidate();
@@ -906,6 +1063,7 @@ sealed class SettingsForm : Form
     protected override void OnFormClosed(FormClosedEventArgs e)
     {
         _controller.Changed -= OnControllerChanged;
+        _controller.WheelScrolled -= _art.PulseWheel;
         UiText.Changed -= OnUiTextChanged;
         _controller.RememberLiveTitles();
         Icon?.Dispose();
@@ -930,6 +1088,22 @@ sealed class SettingsForm : Form
             return;
         }
 
+        _showMini.Checked = _controller.Config.ShowMini;
+        // The mini window edits the saved entries while the settings panel keeps editable copies.
+        bool changed = false;
+        foreach (var (entry, saved) in _entries.Zip(_controller.Config.Cycle))
+        {
+            if (entry.Id != saved.Id || entry.Participates == saved.Participates)
+                continue;
+            entry.Participates = saved.Participates;
+            changed = true;
+        }
+        if (changed)
+        {
+            RebuildOrder(SelectedEntryIndex);
+            UpdateCycleStatus();
+        }
+
         bool enabled = _controller.Config.Enabled;
         if (_enableOnStartup.Checked != enabled)
         {
@@ -946,6 +1120,12 @@ sealed class SettingsForm : Form
     {
         if (_order.ContainsFocus)
         {
+            if (keyData == Keys.F2)
+            {
+                RenameEntry(SelectedEntryIndex);
+                return true;
+            }
+
             if (keyData == Keys.Delete)
             {
                 RemoveSelected();
@@ -988,6 +1168,7 @@ sealed class SettingsForm : Form
 
     sealed class OrderRow
     {
+        public bool Participates { get; set; }
         public string No { get; set; } = "";
         public string Title { get; set; } = "";
         public string Process { get; set; } = "";

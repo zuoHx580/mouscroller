@@ -33,9 +33,8 @@ static class WindowEnumerator
             .ToList();
     }
 
-    public static string? GetForegroundProcessName()
+    public static string? GetProcessName(IntPtr hwnd)
     {
-        var hwnd = NativeMethods.GetForegroundWindow();
         if (hwnd == IntPtr.Zero)
             return null;
 

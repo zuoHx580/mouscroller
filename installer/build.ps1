@@ -26,7 +26,7 @@ if (-not $iscc) {
     throw "找不到 Inno Setup 6。请先安装 JRSoftware.InnoSetup。"
 }
 
-$version = "1.0.1"
+$version = "1.1.0"
 $csprojText = [System.IO.File]::ReadAllText($project, [System.Text.UTF8Encoding]::new($false))
 if ($csprojText -match '<Version>([^<]+)</Version>') {
     $version = $Matches[1].Trim()

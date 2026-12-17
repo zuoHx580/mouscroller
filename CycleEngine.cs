@@ -62,6 +62,18 @@ static class CycleEngine
         return result.ToList();
     }
 
+    public static List<WindowInfo> Participants(IReadOnlyList<CycleEntry> entries, IReadOnlyList<WindowInfo?> resolved)
+    {
+        // Resolve all rows first so a skipped window cannot be reassigned to a similar entry.
+        var ordered = new List<WindowInfo>();
+        for (int i = 0; i < entries.Count; i++)
+        {
+            if (entries[i].Participates && resolved[i] is WindowInfo window)
+                ordered.Add(window);
+        }
+        return ordered;
+    }
+
     public static int StepIndex(IReadOnlyList<WindowInfo> ordered, IntPtr current, int direction, bool loop = true)
     {
         int count = ordered.Count;

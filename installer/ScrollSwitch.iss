@@ -1,5 +1,5 @@
 #ifndef MyAppVersion
-#define MyAppVersion "1.0.1"
+#define MyAppVersion "1.1.0"
 #endif
 #ifndef PublishDir
 #define PublishDir "..\publish\win-x64"
@@ -29,7 +29,7 @@ MinVersion=10.0.17763
 AppMutex=Local\mouscroller.Tray.v1
 CloseApplications=yes
 RestartApplications=no
-VersionInfoVersion=1.0.1.0
+VersionInfoVersion={#MyAppVersion}.0
 VersionInfoProductName=mouscroller
 VersionInfoDescription=mouscroller
 

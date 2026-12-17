@@ -1,5 +1,7 @@
 using System.ComponentModel;
 using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
+using AntdUI.Svg;
 
 namespace ScrollSwitch;
 
@@ -8,6 +10,7 @@ static class Palette
     public static readonly Color Page = Color.FromArgb(0xF2, 0xF0, 0xEC);
     public static readonly Color Card = Color.FromArgb(0xFA, 0xF9, 0xF6);
     public static readonly Color Primary = Color.FromArgb(0x78, 0x90, 0x9C);
+    public static readonly Color Mint = Color.FromArgb(0x6C, 0xD8, 0xB2);
     public static readonly Color NavSelected = Color.FromArgb(0xE3, 0xE8, 0xEB);
     public static readonly Color NavHover = Color.FromArgb(0xE8, 0xE4, 0xDE);
     public static readonly Color Ink = Color.FromArgb(0x3E, 0x3A, 0x36);
@@ -17,8 +20,7 @@ static class Palette
     public static readonly Color Accent = Color.FromArgb(0x8D, 0x84, 0x94);
     public static readonly Color Header = Color.FromArgb(0xF6, 0xF4, 0xF0);
     public static readonly Color RowSelected = Color.FromArgb(0xE4, 0xEA, 0xED);
-    public static readonly Color ToggleOn = Color.FromArgb(0x4A, 0x5C, 0x64);
-    public static readonly Color ToggleOnHover = Color.FromArgb(0x3E, 0x50, 0x58);
+    public static readonly Color ToggleOnHover = Color.FromArgb(0x55, 0xC9, 0xA1);
     public static readonly Color ToggleOff = Color.FromArgb(0xA8, 0x9F, 0x96);
     public static readonly Color ToggleOffHover = Color.FromArgb(0x97, 0x8E, 0x85);
     public static readonly Color ToggleThumb = Color.FromArgb(0xF6, 0xF3, 0xEE);
@@ -216,6 +218,7 @@ sealed class NavButton : Control
 
 sealed class MorandiToggle : Control
 {
+    readonly bool _mini;
     bool _checked = true;
     bool _hover;
     float _position = 1F;
@@ -223,11 +226,13 @@ sealed class MorandiToggle : Control
     long _animStart;
     readonly System.Windows.Forms.Timer _timer;
 
-    public MorandiToggle()
+    public MorandiToggle(bool mini = false)
     {
+        _mini = mini;
         Size = new Size(46, 22);
         Cursor = Cursors.Hand;
-        TabStop = true;
+        TabStop = !mini;
+        SetStyle(ControlStyles.Selectable, !mini);
         SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
         _timer = new System.Windows.Forms.Timer { Interval = 16 };
         _timer.Tick += (_, _) => Step();
@@ -342,7 +347,7 @@ sealed class MorandiToggle : Control
 
             var track = new RectangleF(scale, scale, w - scale * 2F, h - scale * 2F);
             Color from = _hover ? Palette.ToggleOffHover : Palette.ToggleOff;
-            Color to = _hover ? Palette.ToggleOnHover : Palette.ToggleOn;
+            Color to = _hover && !_mini ? Palette.ToggleOnHover : Palette.Mint;
             using var brush = new SolidBrush(Lerp(from, to, _position));
             using (var path = Capsule(track))
                 canvas.FillPath(brush, path);
@@ -489,6 +494,10 @@ sealed class BadgeIcon : Control
 sealed class ArtPanel : Panel
 {
     Bitmap? _backdrop;
+    Rectangle _mouseBounds;
+    readonly System.Windows.Forms.Timer _wheelTimer = new() { Interval = 16 };
+    long _lastScroll;
+    float _glow;
 
     public ArtPanel()
     {
@@ -496,6 +505,42 @@ sealed class ArtPanel : Panel
         BackColor = Palette.Page;
         DoubleBuffered = true;
         SetStyle(ControlStyles.ResizeRedraw, true);
+        _wheelTimer.Tick += (_, _) => StepGlow();
+    }
+
+    public void PulseWheel()
+    {
+        if (!IsHandleCreated || !Visible || FindForm()?.WindowState == FormWindowState.Minimized)
+            return;
+
+        _lastScroll = Environment.TickCount64;
+        _wheelTimer.Start();
+    }
+
+    void StepGlow()
+    {
+        const int holdMs = 110;
+        const float fadeMs = 360F;
+        float t = Math.Clamp((Environment.TickCount64 - _lastScroll - holdMs) / fadeMs, 0F, 1F);
+        float glow = Visible ? 1F - t * t * (3F - 2F * t) : 0F;
+        if (glow <= 0F)
+            _wheelTimer.Stop();
+        if (_glow == glow)
+            return;
+
+        _glow = glow;
+        Invalidate(_mouseBounds, true);
+    }
+
+    Bitmap Backdrop()
+    {
+        if (_backdrop == null)
+        {
+            _backdrop = new Bitmap(Width, Height);
+            using var canvas = Graphics.FromImage(_backdrop);
+            PaintBackdrop(canvas);
+        }
+        return _backdrop;
     }
 
     internal void CopyBackdrop(Graphics destination, Point origin, Size size)
@@ -506,24 +551,17 @@ sealed class ArtPanel : Panel
             return;
         }
 
-        if (_backdrop == null || _backdrop.Width != Width || _backdrop.Height != Height)
-        {
-            _backdrop?.Dispose();
-            _backdrop = new Bitmap(Width, Height);
-            using var canvas = Graphics.FromImage(_backdrop);
-            OnPaintBackground(new PaintEventArgs(canvas, new Rectangle(Point.Empty, _backdrop.Size)));
-        }
-
+        var backdrop = Backdrop();
         destination.Clear(Palette.Card);
         var src = new Rectangle(origin, size);
-        var visible = Rectangle.Intersect(src, new Rectangle(Point.Empty, _backdrop.Size));
+        var visible = Rectangle.Intersect(src, new Rectangle(Point.Empty, backdrop.Size));
         if (visible.Width <= 0 || visible.Height <= 0)
             return;
 
         var dest = new Rectangle(visible.X - src.X, visible.Y - src.Y, visible.Width, visible.Height);
         var mode = destination.InterpolationMode;
         destination.InterpolationMode = InterpolationMode.NearestNeighbor;
-        destination.DrawImage(_backdrop, dest, visible, GraphicsUnit.Pixel);
+        destination.DrawImage(backdrop, dest, visible, GraphicsUnit.Pixel);
         destination.InterpolationMode = mode;
     }
 
@@ -538,6 +576,7 @@ sealed class ArtPanel : Panel
     {
         if (disposing)
         {
+            _wheelTimer.Dispose();
             _backdrop?.Dispose();
             _backdrop = null;
         }
@@ -547,7 +586,15 @@ sealed class ArtPanel : Panel
 
     protected override void OnPaintBackground(PaintEventArgs e)
     {
-        var g = e.Graphics;
+        if (Width < 1 || Height < 1)
+            return;
+        e.Graphics.DrawImageUnscaled(Backdrop(), Point.Empty);
+        if (_glow > 0F && e.ClipRectangle.IntersectsWith(_mouseBounds))
+            MouseArt.PaintGlow(e.Graphics, _mouseBounds, _glow);
+    }
+
+    void PaintBackdrop(Graphics g)
+    {
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.InterpolationMode = InterpolationMode.HighQualityBicubic;
         g.PixelOffsetMode = PixelOffsetMode.HighQuality;
@@ -563,7 +610,7 @@ sealed class ArtPanel : Panel
         g.FillPath(brush, path);
         var state = g.Save();
         g.SetClip(path);
-        MouseArt.Paint(g, ClientRectangle);
+        _mouseBounds = MouseArt.Paint(g, ClientRectangle);
         g.Restore(state);
     }
 }
@@ -641,20 +688,29 @@ static class CornerArt
 
 static class MouseArt
 {
-    static readonly Bitmap Image = Load();
+    static readonly Bitmap Image;
+    static readonly Bitmap Glow;
 
-    static Bitmap Load()
+    static MouseArt()
     {
-        using var stream = typeof(MouseArt).Assembly.GetManifestResourceStream("ScrollSwitch.mouse.png")
+        using var stream = typeof(MouseArt).Assembly.GetManifestResourceStream("ScrollSwitch.mouse.svg")
             ?? throw new InvalidOperationException("缺少鼠标插图。");
-        using var source = new Bitmap(stream);
-        return new Bitmap(source);
+        var svg = SvgDocument.Open<SvgDocument>(stream)
+            ?? throw new InvalidDataException("Invalid mouse SVG.");
+        int width = (int)svg.ViewBox.Width * 3;
+        int height = (int)svg.ViewBox.Height * 3;
+        Bitmap RenderLayer() => svg.Draw(width, height)
+            ?? throw new InvalidDataException("Cannot render mouse SVG.");
+        Image = RenderLayer();
+        svg.GetElementById("mouse").Opacity = 0;
+        svg.GetElementById("wheel-glow").Opacity = 1;
+        Glow = RenderLayer();
     }
 
-    public static void Paint(Graphics graphics, Rectangle bounds)
+    public static Rectangle Paint(Graphics graphics, Rectangle bounds)
     {
         if (bounds.Width < 40 || bounds.Height < 40)
-            return;
+            return Rectangle.Empty;
 
         int mouseSpan = (int)(bounds.Height * 1.35F);
         float scale = Math.Min(mouseSpan * 0.62F / Image.Width, (bounds.Height - 20F) / Image.Height);
@@ -675,6 +731,18 @@ static class MouseArt
             mouseW,
             mouseH);
         graphics.DrawImage(Image, mouse);
+        return mouse;
+    }
+
+    public static void PaintGlow(Graphics graphics, Rectangle mouse, float opacity)
+    {
+        using var attributes = new ImageAttributes();
+        attributes.SetColorMatrix(new ColorMatrix { Matrix33 = opacity });
+        var state = graphics.Save();
+        graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
+        graphics.PixelOffsetMode = PixelOffsetMode.HighQuality;
+        graphics.DrawImage(Glow, mouse, 0, 0, Glow.Width, Glow.Height, GraphicsUnit.Pixel, attributes);
+        graphics.Restore(state);
     }
 }
 

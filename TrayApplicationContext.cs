@@ -7,6 +7,8 @@ sealed class TrayApplicationContext : ApplicationContext
     readonly AppController _controller;
     readonly NotifyIcon _tray;
     readonly TrayCommand _openItem;
+    readonly TrayCommand _miniItem;
+    readonly MiniForm _mini;
     readonly TrayCommand _enableItem;
     readonly TrayCommand _disableItem;
     readonly TrayCommand _exitItem;
@@ -23,9 +25,11 @@ sealed class TrayApplicationContext : ApplicationContext
         _invoker = new Form();
         _ = _invoker.Handle;
         _controller.BindInvoker(_invoker);
+        _mini = new MiniForm(_controller);
 
         var menu = new TrayMenu();
         _openItem = menu.AddCommand(UiText.TrayOpen, (_, _) => ShowSettings());
+        _miniItem = menu.AddCommand(UiText.TrayShowMini, (_, _) => _controller.SetMiniVisible(!_controller.Config.ShowMini));
         _enableItem = menu.AddCommand(UiText.TrayEnable, (_, _) => _controller.SetEnabled(true));
         _disableItem = menu.AddCommand(UiText.TrayPause, (_, _) => _controller.SetEnabled(false));
         _exitItem = menu.AddCommand(UiText.TrayExit, (_, _) => ExitThread());
@@ -37,7 +41,7 @@ sealed class TrayApplicationContext : ApplicationContext
             ContextMenuStrip = menu
         };
         _tray.DoubleClick += (_, _) => ShowSettings();
-        _controller.Changed += UpdateTray;
+        _controller.Changed += SyncMiniAndTray;
         UiText.Changed += UpdateTray;
         UpdateTray();
 
@@ -51,7 +55,11 @@ sealed class TrayApplicationContext : ApplicationContext
         };
         _waitThread.Start();
 
-        _invoker.BeginInvoke(ShowSettings);
+        _invoker.BeginInvoke(() =>
+        {
+            SyncMiniAndTray();
+            ShowSettings();
+        });
 
         Microsoft.Win32.SystemEvents.SessionEnding += OnSessionEnding;
     }
@@ -108,11 +116,18 @@ sealed class TrayApplicationContext : ApplicationContext
         }
     }
 
+    void SyncMiniAndTray()
+    {
+        _mini.Visible = _controller.Config.ShowMini;
+        UpdateTray();
+    }
+
     void UpdateTray()
     {
         bool enabled = _controller.Config.Enabled;
-        int count = _controller.Config.Cycle.Count;
+        int count = _controller.Config.Cycle.Count(entry => entry.Participates);
         _openItem.Text = UiText.TrayOpen;
+        _miniItem.Text = _mini.Visible ? UiText.TrayHideMini : UiText.TrayShowMini;
         _enableItem.Text = UiText.TrayEnable;
         _disableItem.Text = UiText.TrayPause;
         _exitItem.Text = UiText.TrayExit;
@@ -126,12 +141,13 @@ sealed class TrayApplicationContext : ApplicationContext
         _stopping = true;
         Microsoft.Win32.SystemEvents.SessionEnding -= OnSessionEnding;
         _tray.Visible = false;
-        _controller.Changed -= UpdateTray;
+        _controller.Changed -= SyncMiniAndTray;
         UiText.Changed -= UpdateTray;
         _showEvent.Set();
         if (_waitThread.IsAlive)
             _waitThread.Join(1000);
 
+        _mini.Dispose();
         _settings?.Close();
         _controller.Dispose();
         var icon = _tray.Icon;
