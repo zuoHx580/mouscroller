@@ -11,9 +11,9 @@
     <AssemblyName>mouscroller</AssemblyName>
     <ApplicationIcon>assets\app.ico</ApplicationIcon>
     <AssemblyTitle>mouscroller</AssemblyTitle>
-    <Version>1.0.0</Version>
-    <FileVersion>1.0.0.0</FileVersion>
-    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <Version>1.0.1</Version>
+    <FileVersion>1.0.1.0</FileVersion>
+    <AssemblyVersion>1.0.1.0</AssemblyVersion>
     <Product>mouscroller</Product>
     <Description>用鼠标滚轮在选定窗口之间循环切换</Description>
     <LangVersion>latest</LangVersion>

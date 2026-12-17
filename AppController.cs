@@ -18,6 +18,8 @@ sealed class AppController : IDisposable
         Config = loaded.Config;
         ConfigExisted = loaded.Existed;
         Config.Enabled = Config.EnableOnStartup;
+        Config.Language = NormalizeLanguage(Config.Language);
+        UiText.Apply(Config.Language);
         AppConfigStore.Save(Config);
         _hook = new MouseHook(OnWheel);
         try
@@ -34,7 +36,8 @@ sealed class AppController : IDisposable
 
     public AppConfig Config { get; private set; }
     public bool ConfigExisted { get; }
-    public string? HookError { get; private set; }
+    public bool HookFailed { get; private set; }
+    public string? HookError => HookFailed ? UiText.HookFailed : null;
     public event Action? Changed;
 
     public void BindInvoker(Control invoker) => _invoker = invoker;
@@ -44,9 +47,27 @@ sealed class AppController : IDisposable
         if (_hook.Install())
             return true;
 
-        HookError = "无法安装鼠标钩子。";
+        HookFailed = true;
         return false;
     }
+
+    public void SetLanguage(string language)
+    {
+        language = NormalizeLanguage(language);
+        if (string.Equals(Config.Language, language, StringComparison.OrdinalIgnoreCase))
+            return;
+
+        Config.Language = language;
+        AppConfigStore.Save(Config);
+        UiText.Apply(language);
+        Changed?.Invoke();
+    }
+
+    public static string NormalizeLanguage(string? language) => language switch
+    {
+        "zh" or "en" or "auto" => language,
+        _ => "auto"
+    };
 
     public void SetEnabled(bool enabled)
     {
@@ -80,6 +101,7 @@ sealed class AppController : IDisposable
             EnableOnStartup = Config.EnableOnStartup,
             Loop = loop,
             Trigger = AppConfig.FormatTrigger(trigger),
+            Language = Config.Language,
             Cycle = entries.Select(entry => entry.Copy()).ToList()
         };
         AppConfigStore.Save(Config);

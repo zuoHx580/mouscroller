@@ -77,6 +77,7 @@ sealed class AppConfig
     public bool EnableOnStartup { get; set; } = true;
     public bool Loop { get; set; } = true;
     public string Trigger { get; set; } = "Alt+Wheel";
+    public string Language { get; set; } = "auto";
     public List<CycleEntry> Cycle { get; set; } = [];
 
     public WheelTrigger GetTrigger() =>

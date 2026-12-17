@@ -686,6 +686,27 @@ sealed class EmptyOrder : Control
     {
         BackColor = Palette.Card;
         SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+        UiText.Changed += OnLanguageChanged;
+    }
+
+    void OnLanguageChanged()
+    {
+        if (IsDisposed)
+            return;
+        if (InvokeRequired)
+        {
+            BeginInvoke(OnLanguageChanged);
+            return;
+        }
+
+        Invalidate();
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+            UiText.Changed -= OnLanguageChanged;
+        base.Dispose(disposing);
     }
 
     static Bitmap Load()
@@ -716,8 +737,8 @@ sealed class EmptyOrder : Control
         g.DrawImage(Image, new Rectangle((Width - w) / 2 + 8, top, w, h));
 
         int textTop = top + h + 14;
-        TextRenderer.DrawText(g, "还没有勾选窗口", Font, new Rectangle(0, textTop, Width, 24), Palette.Ink, TextFormatFlags.HorizontalCenter);
-        TextRenderer.DrawText(g, "请先在左侧选择窗口加入切换顺序", Font, new Rectangle(12, textTop + 26, Width - 24, 22), Palette.Muted, TextFormatFlags.HorizontalCenter | TextFormatFlags.EndEllipsis);
+        TextRenderer.DrawText(g, UiText.EmptyOrderTitle, Font, new Rectangle(0, textTop, Width, 24), Palette.Ink, TextFormatFlags.HorizontalCenter);
+        TextRenderer.DrawText(g, UiText.EmptyOrderHint, Font, new Rectangle(12, textTop + 26, Width - 24, 22), Palette.Muted, TextFormatFlags.HorizontalCenter | TextFormatFlags.EndEllipsis);
     }
 }
 

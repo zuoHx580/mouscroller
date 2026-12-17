@@ -12,7 +12,7 @@ sealed class SettingsForm : Form
 
     readonly AntdUI.Input _search = new()
     {
-        PlaceholderText = "搜索窗口标题或进程",
+        PlaceholderText = "",
         AllowClear = true,
         Radius = 16,
         Dock = DockStyle.Fill,
@@ -26,7 +26,7 @@ sealed class SettingsForm : Form
         Bordered = true,
         RowHeight = 40,
         EmptyHeader = true,
-        EmptyText = "没有匹配的窗口",
+        EmptyText = "",
         Gap = 4,
         AutoSizeColumnsMode = AntdUI.ColumnsMode.Fill,
         BackColor = Palette.Card,
@@ -42,7 +42,7 @@ sealed class SettingsForm : Form
         Bordered = true,
         RowHeight = 40,
         EmptyHeader = true,
-        EmptyText = "还没有勾选窗口",
+        EmptyText = "",
         Gap = 8,
         HandShortcutKeys = false,
         AutoSizeColumnsMode = AntdUI.ColumnsMode.Fill,
@@ -52,44 +52,64 @@ sealed class SettingsForm : Form
         RowSelectedBg = Palette.RowSelected,
         RowSelectedFore = Palette.Ink
     };
-    readonly AntdUI.Radio _altWheel = new() { Text = "Alt+滚轮", AutoSize = true, Checked = true, ForeColor = Palette.Ink };
-    readonly AntdUI.Radio _directWheel = new() { Text = "滚轮", AutoSize = true, ForeColor = Palette.Ink };
-    readonly AntdUI.Radio _loopOn = new() { Text = "循环", AutoSize = true, Checked = true, ForeColor = Palette.Ink };
-    readonly AntdUI.Radio _loopOff = new() { Text = "不循环", AutoSize = true, ForeColor = Palette.Ink };
+    readonly AntdUI.Radio _altWheel = new() { AutoSize = true, Checked = true, ForeColor = Palette.Ink };
+    readonly AntdUI.Radio _directWheel = new() { AutoSize = true, ForeColor = Palette.Ink };
+    readonly AntdUI.Radio _loopOn = new() { AutoSize = true, Checked = true, ForeColor = Palette.Ink };
+    readonly AntdUI.Radio _loopOff = new() { AutoSize = true, ForeColor = Palette.Ink };
+    readonly AntdUI.Radio _langSystem = new() { AutoSize = true, ForeColor = Palette.Ink };
+    readonly AntdUI.Radio _langZh = new() { AutoSize = true, ForeColor = Palette.Ink };
+    readonly AntdUI.Radio _langEn = new() { AutoSize = true, ForeColor = Palette.Ink };
     readonly MorandiToggle _enableOnStartup = new() { Checked = true };
-    readonly AntdUI.Label _triggerTitle = OptionLabel("触发方式：");
-    readonly AntdUI.Label _loopTitle = OptionLabel("到头之后：");
+    readonly AntdUI.Label _startupTitle = OptionLabel("");
+    readonly AntdUI.Label _triggerTitle = OptionLabel("");
+    readonly AntdUI.Label _loopTitle = OptionLabel("");
+    readonly AntdUI.Label _languageTitle = OptionLabel("");
     readonly AntdUI.Label _status = new() { AutoSize = true, ForeColor = Palette.Muted, Font = new Font("Microsoft YaHei UI", 8.5F) };
-    readonly AntdUI.Button _up = ActionButton("上移");
-    readonly AntdUI.Button _down = ActionButton("下移");
-    readonly AntdUI.Button _remove = ActionButton("移除");
-    readonly AntdUI.Button _clear = ActionButton("清空");
-    readonly AntdUI.Label _windowCount = TitleLabel("当前窗口");
-    readonly AntdUI.Label _orderCount = TitleLabel("切换顺序");
+    readonly AntdUI.Button _up = ActionButton("");
+    readonly AntdUI.Button _down = ActionButton("");
+    readonly AntdUI.Button _remove = ActionButton("");
+    readonly AntdUI.Button _clear = ActionButton("");
+    readonly AntdUI.Label _windowCount = TitleLabel("");
+    readonly AntdUI.Label _orderCount = TitleLabel("");
+    readonly AntdUI.Label _aboutTitle = TitleLabel("");
+    readonly AntdUI.Label _aboutVersion = BodyLabel("mouscroller  1.0.1");
+    readonly AntdUI.Label _aboutDesc = BodyLabel("");
+    readonly AntdUI.Label _aboutTray = BodyLabel("");
+    readonly AntdUI.Column _colWindowTitle = new("Title", "") { Width = "52%", Ellipsis = true, LineBreak = false };
+    readonly AntdUI.Column _colWindowProcess = new("Process", "") { Width = "36%", Ellipsis = true, LineBreak = false };
+    readonly AntdUI.Column _colOrderNo = new("No", "") { Width = "14%", Align = AntdUI.ColumnAlign.Center };
+    readonly AntdUI.Column _colOrderTitle = new("Title", "") { Width = "40%", Ellipsis = true, LineBreak = false };
+    readonly AntdUI.Column _colOrderProcess = new("Process", "") { Width = "28%", Ellipsis = true, LineBreak = false };
+    readonly AntdUI.Column _colOrderStatus = new("Status", "") { Width = "18%", LineBreak = false };
+    StatusKind _statusKind = StatusKind.Hint;
     readonly Panel _settingsPage = new() { Dock = DockStyle.Fill, BackColor = Palette.Page };
     readonly Panel _aboutPage = new() { Dock = DockStyle.Fill, BackColor = Palette.Page, Visible = false };
-    readonly NavButton _navSettings = new("设置", NavGlyph.Settings) { Dock = DockStyle.Fill, Selected = true };
-    readonly NavButton _navAbout = new("关于", NavGlyph.About) { Dock = DockStyle.Fill };
+    readonly NavButton _navSettings = new("", NavGlyph.Settings) { Dock = DockStyle.Fill, Selected = true };
+    readonly NavButton _navAbout = new("", NavGlyph.About) { Dock = DockStyle.Fill };
     readonly EmptyOrder _orderEmpty = new() { Dock = DockStyle.Fill, Visible = false };
 
     public SettingsForm(AppController controller)
     {
         _controller = controller;
         Text = "mouscroller";
-        FormBorderStyle = FormBorderStyle.Sizable;
-        MaximizeBox = true;
+        FormBorderStyle = FormBorderStyle.FixedSingle;
+        MaximizeBox = false;
         MinimizeBox = true;
         ShowInTaskbar = true;
         DoubleBuffered = true;
         StartPosition = FormStartPosition.CenterScreen;
-        Size = new Size(1180, 760);
-        MinimumSize = new Size(1040, 680);
+        var windowSize = new Size(1180, 760);
+        Size = windowSize;
+        MinimumSize = windowSize;
+        MaximumSize = windowSize;
         BackColor = Palette.Page;
         Font = new Font("Microsoft YaHei UI", 9F);
         Icon = AppIcon.Create();
         BuildLayout();
         LoadState();
+        ApplyTexts();
         _controller.Changed += OnControllerChanged;
+        UiText.Changed += OnUiTextChanged;
         _ready = true;
     }
 
@@ -145,6 +165,9 @@ sealed class SettingsForm : Form
         _directWheel.CheckedChanged += (_, e) => OnExclusive(_directWheel, _altWheel, e.Value, OnTriggerChanged);
         _loopOn.CheckedChanged += (_, e) => OnExclusive(_loopOn, _loopOff, e.Value, OnLoopChanged);
         _loopOff.CheckedChanged += (_, e) => OnExclusive(_loopOff, _loopOn, e.Value, OnLoopChanged);
+        _langSystem.CheckedChanged += (_, e) => OnLanguagePick(_langSystem, "auto", e.Value);
+        _langZh.CheckedChanged += (_, e) => OnLanguagePick(_langZh, "zh", e.Value);
+        _langEn.CheckedChanged += (_, e) => OnLanguagePick(_langEn, "en", e.Value);
         _enableOnStartup.CheckedChanged += (_, _) => OnStartupSwitchChanged();
         _search.TextChanged += (_, _) => RebuildWindows();
         _windows.CheckedChanged += Windows_Checked;
@@ -212,7 +235,7 @@ sealed class SettingsForm : Form
             BackColor = Palette.Page,
             Padding = new Padding(6, 0, 0, 0)
         };
-        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 176));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 216));
         root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         root.Controls.Add(BuildOptions(), 0, 0);
 
@@ -242,18 +265,14 @@ sealed class SettingsForm : Form
         text.RowStyles.Add(new RowStyle(SizeType.Absolute, 28));
         text.RowStyles.Add(new RowStyle(SizeType.Absolute, 28));
         text.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        var title = TitleLabel("关于");
-        title.Dock = DockStyle.Fill;
-        var version = BodyLabel("mouscroller  1.0.0");
-        version.Dock = DockStyle.Fill;
-        var desc = BodyLabel("用鼠标滚轮在选定窗口之间循环切换。");
-        desc.Dock = DockStyle.Fill;
-        var tray = BodyLabel("关闭窗口后程序仍留在托盘，可从托盘图标再次打开。");
-        tray.Dock = DockStyle.Fill;
-        text.Controls.Add(title, 0, 0);
-        text.Controls.Add(version, 0, 1);
-        text.Controls.Add(desc, 0, 2);
-        text.Controls.Add(tray, 0, 3);
+        _aboutTitle.Dock = DockStyle.Fill;
+        _aboutVersion.Dock = DockStyle.Fill;
+        _aboutDesc.Dock = DockStyle.Fill;
+        _aboutTray.Dock = DockStyle.Fill;
+        text.Controls.Add(_aboutTitle, 0, 0);
+        text.Controls.Add(_aboutVersion, 0, 1);
+        text.Controls.Add(_aboutDesc, 0, 2);
+        text.Controls.Add(_aboutTray, 0, 3);
         card.Controls.Add(text);
         wrap.Controls.Add(card);
         _aboutPage.Controls.Add(wrap);
@@ -278,9 +297,10 @@ sealed class SettingsForm : Form
             Dock = DockStyle.Fill,
             Padding = new Padding(20, 16, 20, 16),
             ColumnCount = 1,
-            RowCount = 3
+            RowCount = 4
         };
         stack.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        stack.RowStyles.Add(new RowStyle(SizeType.Absolute, 40));
         stack.RowStyles.Add(new RowStyle(SizeType.Absolute, 40));
         stack.RowStyles.Add(new RowStyle(SizeType.Absolute, 40));
         stack.RowStyles.Add(new RowStyle(SizeType.Absolute, 40));
@@ -288,6 +308,7 @@ sealed class SettingsForm : Form
         stack.Controls.Add(StartupRow(), 0, 0);
         stack.Controls.Add(OptionRow(_triggerTitle, _altWheel, _directWheel), 0, 1);
         stack.Controls.Add(OptionRow(_loopTitle, _loopOn, _loopOff), 0, 2);
+        stack.Controls.Add(LanguageRow(), 0, 3);
         art.Controls.Add(stack);
         return card;
     }
@@ -305,7 +326,7 @@ sealed class SettingsForm : Form
         row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 48));
         row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         row.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        PlaceOption(row, OptionLabel("启动/关闭："), 0, 0);
+        PlaceOption(row, _startupTitle, 0, 0);
         _enableOnStartup.Margin = Padding.Empty;
         _enableOnStartup.Dock = DockStyle.Fill;
         row.Controls.Add(_enableOnStartup, 1, 0);
@@ -328,6 +349,27 @@ sealed class SettingsForm : Form
         PlaceOption(row, title, 0, 0);
         PlaceOption(row, first, 1, 0);
         PlaceOption(row, second, 2, 0);
+        return row;
+    }
+
+    Control LanguageRow()
+    {
+        var row = new ClearLayout
+        {
+            Dock = DockStyle.Fill,
+            Margin = Padding.Empty,
+            ColumnCount = 4,
+            RowCount = 1
+        };
+        row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 108));
+        row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 120));
+        row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 88));
+        row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        row.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        PlaceOption(row, _languageTitle, 0, 0);
+        PlaceOption(row, _langSystem, 1, 0);
+        PlaceOption(row, _langZh, 2, 0);
+        PlaceOption(row, _langEn, 3, 0);
         return row;
     }
 
@@ -379,8 +421,8 @@ sealed class SettingsForm : Form
 
         var windowColumns = new AntdUI.ColumnCollection();
         windowColumns.Add(new AntdUI.ColumnCheck("Check") { Width = "8%" });
-        windowColumns.Add(new AntdUI.Column("Title", "窗口") { Width = "52%", Ellipsis = true, LineBreak = false });
-        windowColumns.Add(new AntdUI.Column("Process", "进程") { Width = "36%", Ellipsis = true, LineBreak = false });
+        windowColumns.Add(_colWindowTitle);
+        windowColumns.Add(_colWindowProcess);
         _windows.Columns = windowColumns;
         _windows.Margin = new Padding(0, _windows.Margin.Top, _windows.Margin.Right, _windows.Margin.Bottom);
         pane.Controls.Add(_windows, 0, 1);
@@ -414,10 +456,10 @@ sealed class SettingsForm : Form
         pane.Controls.Add(header, 0, 0);
 
         var orderColumns = new AntdUI.ColumnCollection();
-        orderColumns.Add(new AntdUI.Column("No", "顺序") { Width = "14%", Align = AntdUI.ColumnAlign.Center });
-        orderColumns.Add(new AntdUI.Column("Title", "窗口") { Width = "40%", Ellipsis = true, LineBreak = false });
-        orderColumns.Add(new AntdUI.Column("Process", "进程") { Width = "28%", Ellipsis = true, LineBreak = false });
-        orderColumns.Add(new AntdUI.Column("Status", "状态") { Width = "18%", LineBreak = false });
+        orderColumns.Add(_colOrderNo);
+        orderColumns.Add(_colOrderTitle);
+        orderColumns.Add(_colOrderProcess);
+        orderColumns.Add(_colOrderStatus);
         _order.Columns = orderColumns;
         var body = new Panel { Dock = DockStyle.Fill, BackColor = Palette.Card, Margin = new Padding(0, 3, 3, 3) };
         body.Controls.Add(_order);
@@ -507,7 +549,7 @@ sealed class SettingsForm : Form
         _suppress = false;
         UpdateTriggerEnabled();
         Reload(keepScroll: false);
-        UpdateStatus("勾选至少两个已打开的窗口。更改会立即保存。");
+        SetStatus(StatusKind.Hint);
     }
 
     void Reload(bool keepScroll)
@@ -517,7 +559,7 @@ sealed class SettingsForm : Form
         int selected = keepScroll ? _order.SelectedIndex : -1;
         RebuildWindows();
         RebuildOrder(selected);
-        UpdateStatus("列表已刷新，更改会立即生效。");
+        SetStatus(StatusKind.Refreshed);
     }
 
     void RebuildWindows()
@@ -536,7 +578,7 @@ sealed class SettingsForm : Form
             rows.Add(new WindowRow
             {
                 Check = checkedHwnds.Contains(window.Hwnd),
-                Title = window.IsMinimized ? window.Title + "（最小化）" : window.Title,
+                Title = window.IsMinimized ? UiText.MinimizedTitle(window.Title) : window.Title,
                 Process = window.ProcessName,
                 Source = window
             });
@@ -545,7 +587,7 @@ sealed class SettingsForm : Form
         _suppress = true;
         _windows.DataSource = rows;
         _suppress = false;
-        _windowCount.Text = $"当前窗口（{_live.Count}）";
+        _windowCount.Text = UiText.WindowCount(_live.Count);
     }
 
     void RebuildOrder(int selectIndex)
@@ -568,7 +610,7 @@ sealed class SettingsForm : Form
                 No = (i + 1).ToString(),
                 Title = title,
                 Process = entry.ProcessName,
-                Status = window == null ? "未打开" : window.IsMinimized ? "最小化" : "就绪",
+                Status = UiText.OrderStatus(window != null, window?.IsMinimized == true),
                 Missing = window == null,
                 Source = entry
             });
@@ -582,7 +624,7 @@ sealed class SettingsForm : Form
             _order.ScrollLine(selectIndex, true);
         }
         _suppress = false;
-        _orderCount.Text = $"切换顺序（{_entries.Count}）";
+        _orderCount.Text = UiText.OrderCount(_entries.Count);
         bool empty = rows.Count == 0;
         _order.Visible = !empty;
         _orderEmpty.Visible = empty;
@@ -717,9 +759,7 @@ sealed class SettingsForm : Form
 
         _controller.SetEnabled(_enableOnStartup.Checked);
         UpdateTriggerEnabled();
-        UpdateStatus(_enableOnStartup.Checked
-            ? "下次启动程序时会开启滚轮切换。"
-            : "下次启动程序时滚轮切换保持暂停，可在托盘菜单里点「启用」。");
+        SetStatus(_enableOnStartup.Checked ? StatusKind.StartupOn : StatusKind.StartupOff);
     }
 
     void UpdateTriggerEnabled()
@@ -751,10 +791,7 @@ sealed class SettingsForm : Form
     {
         var trigger = _directWheel.Checked ? WheelTrigger.Wheel : WheelTrigger.AltWheel;
         _controller.ReplaceCycle(_entries, trigger, _loopOn.Checked);
-        string ends = _loopOn.Checked ? "到头后从另一端继续" : "到头后停住";
-        UpdateStatus(_entries.Count < 2
-            ? "至少勾选两个已打开的窗口后，滚轮才会开始切换。"
-            : $"更改已生效。前台是这些程序时，滚轮会按右侧顺序切换，{ends}。");
+        SetStatus(_entries.Count < 2 ? StatusKind.NeedTwo : StatusKind.Applied);
     }
 
     void UpdateOrderButtons()
@@ -767,27 +804,109 @@ sealed class SettingsForm : Form
         _clear.Enabled = _entries.Count > 0;
     }
 
-    void UpdateStatus(string text) => _status.Text = text;
-
-    protected override void OnResizeBegin(EventArgs e)
+    void SetStatus(StatusKind kind)
     {
-        _windows.PauseLayout = true;
-        _order.PauseLayout = true;
-        SuspendLayout();
-        base.OnResizeBegin(e);
+        _statusKind = kind;
+        _status.Text = kind switch
+        {
+            StatusKind.Refreshed => UiText.StatusRefreshed,
+            StatusKind.StartupOn => UiText.StatusStartupOn,
+            StatusKind.StartupOff => UiText.StatusStartupOff,
+            StatusKind.NeedTwo => UiText.StatusNeedTwo,
+            StatusKind.Applied => UiText.StatusApplied(_loopOn.Checked),
+            _ => UiText.StatusHint
+        };
     }
 
-    protected override void OnResizeEnd(EventArgs e)
+    void OnLanguagePick(AntdUI.Radio selected, string language, bool value)
     {
-        _windows.PauseLayout = false;
-        _order.PauseLayout = false;
-        ResumeLayout(true);
-        base.OnResizeEnd(e);
+        if (!value || _suppress || !_ready)
+            return;
+
+        _suppress = true;
+        _langSystem.Checked = selected == _langSystem;
+        _langZh.Checked = selected == _langZh;
+        _langEn.Checked = selected == _langEn;
+        _suppress = false;
+        _controller.SetLanguage(language);
+    }
+
+    void OnUiTextChanged()
+    {
+        if (IsDisposed)
+            return;
+
+        if (InvokeRequired)
+        {
+            try
+            {
+                BeginInvoke(OnUiTextChanged);
+            }
+            catch (InvalidOperationException)
+            {
+            }
+
+            return;
+        }
+
+        ApplyTexts();
+    }
+
+    void ApplyTexts()
+    {
+        _navSettings.Text = UiText.Settings;
+        _navAbout.Text = UiText.About;
+        _search.PlaceholderText = UiText.SearchPlaceholder;
+        _windows.EmptyText = UiText.NoMatchingWindows;
+        _order.EmptyText = UiText.NoSelectedWindows;
+        _altWheel.Text = UiText.AltWheel;
+        _directWheel.Text = UiText.Wheel;
+        _loopOn.Text = UiText.Loop;
+        _loopOff.Text = UiText.NoLoop;
+        _langSystem.Text = UiText.LanguageSystem;
+        _langZh.Text = UiText.LanguageZh;
+        _langEn.Text = UiText.LanguageEn;
+        _startupTitle.Text = UiText.Startup;
+        _triggerTitle.Text = UiText.Trigger;
+        _loopTitle.Text = UiText.AfterEnd;
+        _languageTitle.Text = UiText.Language;
+        _up.Text = UiText.MoveUp;
+        _down.Text = UiText.MoveDown;
+        _remove.Text = UiText.Remove;
+        _clear.Text = UiText.Clear;
+        _aboutTitle.Text = UiText.About;
+        _aboutDesc.Text = UiText.AboutBody;
+        _aboutTray.Text = UiText.AboutTray;
+        _colWindowTitle.Title = UiText.ColumnWindow;
+        _colWindowProcess.Title = UiText.ColumnProcess;
+        _colOrderNo.Title = UiText.ColumnOrder;
+        _colOrderTitle.Title = UiText.ColumnWindow;
+        _colOrderProcess.Title = UiText.ColumnProcess;
+        _colOrderStatus.Title = UiText.ColumnStatus;
+
+        string preference = _controller.Config.Language ?? "auto";
+        _suppress = true;
+        _langSystem.Checked = preference is not ("zh" or "en");
+        _langZh.Checked = preference == "zh";
+        _langEn.Checked = preference == "en";
+        _suppress = false;
+
+        SetStatus(_statusKind);
+        if (_ready)
+        {
+            RebuildWindows();
+            RebuildOrder(_order.SelectedIndex);
+        }
+
+        _windows.Invalidate();
+        _order.Invalidate();
+        _orderEmpty.Invalidate();
     }
 
     protected override void OnFormClosed(FormClosedEventArgs e)
     {
         _controller.Changed -= OnControllerChanged;
+        UiText.Changed -= OnUiTextChanged;
         _controller.RememberLiveTitles();
         Icon?.Dispose();
         base.OnFormClosed(e);
@@ -817,9 +936,7 @@ sealed class SettingsForm : Form
             _suppress = true;
             _enableOnStartup.Checked = enabled;
             _suppress = false;
-            UpdateStatus(enabled
-                ? "下次启动程序时会开启滚轮切换。"
-                : "下次启动程序时滚轮切换保持暂停，可在托盘菜单里点「启用」。");
+            SetStatus(enabled ? StatusKind.StartupOn : StatusKind.StartupOff);
         }
 
         UpdateTriggerEnabled();
@@ -849,6 +966,16 @@ sealed class SettingsForm : Form
         }
 
         return base.ProcessCmdKey(ref msg, keyData);
+    }
+
+    enum StatusKind
+    {
+        Hint,
+        Refreshed,
+        StartupOn,
+        StartupOff,
+        NeedTwo,
+        Applied
     }
 
     sealed class WindowRow

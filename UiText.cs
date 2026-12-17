@@ -1,0 +1,90 @@
+using System.Globalization;
+
+namespace ScrollSwitch;
+
+static class UiText
+{
+    static readonly bool SystemChinese = CultureInfo.CurrentUICulture.Name.StartsWith("zh", StringComparison.OrdinalIgnoreCase);
+    static bool _english;
+    static bool _applied;
+
+    public static string Preference { get; private set; } = "auto";
+    public static event Action? Changed;
+
+    public static void Apply(string? preference)
+    {
+        preference = AppController.NormalizeLanguage(preference);
+        bool english = preference == "en" || (preference == "auto" && !SystemChinese);
+        if (_applied && Preference == preference && _english == english)
+            return;
+
+        Preference = preference;
+        _english = english;
+        _applied = true;
+        var culture = english ? CultureInfo.GetCultureInfo("en") : CultureInfo.GetCultureInfo("zh-CN");
+        CultureInfo.CurrentUICulture = culture;
+        Changed?.Invoke();
+    }
+
+    static string Pick(string zh, string en) => _english ? en : zh;
+
+    public static string Settings => Pick("设置", "Settings");
+    public static string About => Pick("关于", "About");
+    public static string SearchPlaceholder => Pick("搜索窗口标题或进程", "Search title or process");
+    public static string NoMatchingWindows => Pick("没有匹配的窗口", "No matching windows");
+    public static string NoSelectedWindows => Pick("还没有勾选窗口", "No windows selected");
+    public static string AltWheel => Pick("Alt+滚轮", "Alt+Scroll");
+    public static string Wheel => Pick("滚轮", "Scroll");
+    public static string Loop => Pick("循环", "Loop");
+    public static string NoLoop => Pick("不循环", "Stop");
+    public static string Trigger => Pick("触发方式：", "Trigger:");
+    public static string AfterEnd => Pick("到头之后：", "At ends:");
+    public static string Startup => Pick("启动/关闭：", "Startup:");
+    public static string Language => Pick("语言：", "Language:");
+    public static string LanguageSystem => Pick("跟随系统", "System");
+    public static string LanguageZh => "中文";
+    public static string LanguageEn => "English";
+    public static string MoveUp => Pick("上移", "Up");
+    public static string MoveDown => Pick("下移", "Down");
+    public static string Remove => Pick("移除", "Remove");
+    public static string Clear => Pick("清空", "Clear");
+    public static string ColumnWindow => Pick("窗口", "Window");
+    public static string ColumnProcess => Pick("进程", "Process");
+    public static string ColumnOrder => Pick("顺序", "#");
+    public static string ColumnStatus => Pick("状态", "Status");
+    public static string AboutBody => Pick("用鼠标滚轮在选定窗口之间循环切换。", "Cycle selected windows with the mouse wheel.");
+    public static string AboutTray => Pick("关闭窗口后程序仍留在托盘，可从托盘图标再次打开。", "The app stays in the tray after you close this window.");
+    public static string EmptyOrderTitle => Pick("还没有勾选窗口", "Nothing selected");
+    public static string EmptyOrderHint => Pick("请先在左侧选择窗口加入切换顺序", "Select windows on the left.");
+    public static string TrayOpen => Pick("打开", "Open");
+    public static string TrayEnable => Pick("启用", "Enable");
+    public static string TrayPause => Pick("关闭", "Pause");
+    public static string TrayExit => Pick("退出", "Exit");
+    public static string HookFailed => Pick("无法安装鼠标钩子。", "Could not install the mouse hook.");
+    public static string StatusHint => Pick("勾选至少两个已打开的窗口。更改会立即保存。", "Select at least two open windows. Changes save immediately.");
+    public static string StatusRefreshed => Pick("列表已刷新，更改会立即生效。", "List refreshed. Changes apply immediately.");
+    public static string StatusStartupOn => Pick("下次启动程序时会开启滚轮切换。", "Wheel switching turns on the next time the app starts.");
+    public static string StatusStartupOff => Pick("下次启动程序时滚轮切换保持暂停，可在托盘菜单里点「启用」。", "Wheel switching stays paused. Choose Enable in the tray.");
+    public static string StatusNeedTwo => Pick("至少勾选两个已打开的窗口后，滚轮才会开始切换。", "Select at least two open windows before scrolling can switch.");
+
+    public static string WindowCount(int count) => _english ? $"Windows ({count})" : $"当前窗口（{count}）";
+    public static string OrderCount(int count) => _english ? $"Order ({count})" : $"切换顺序（{count}）";
+    public static string MinimizedTitle(string title) => _english ? $"{title} (minimized)" : $"{title}（最小化）";
+
+    public static string OrderStatus(bool open, bool minimized)
+    {
+        if (!open)
+            return Pick("未打开", "Closed");
+        if (minimized)
+            return Pick("最小化", "Minimized");
+        return Pick("就绪", "Ready");
+    }
+
+    public static string StatusApplied(bool loop) => loop
+        ? Pick("更改已生效。前台是这些程序时，滚轮会按右侧顺序切换，到头后从另一端继续。", "Saved. Scrolling follows the order on the right and wraps around.")
+        : Pick("更改已生效。前台是这些程序时，滚轮会按右侧顺序切换，到头后停住。", "Saved. Scrolling follows the order on the right and stops at the ends.");
+
+    public static string TrayTip(bool enabled, int count) => enabled
+        ? (_english ? $"mouscroller ({count} windows)" : $"mouscroller（{count} 个窗口）")
+        : Pick("mouscroller（已暂停）", "mouscroller (paused)");
+}

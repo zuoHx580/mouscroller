@@ -6,8 +6,10 @@ sealed class TrayApplicationContext : ApplicationContext
     readonly EventWaitHandle _showEvent;
     readonly AppController _controller;
     readonly NotifyIcon _tray;
+    readonly TrayCommand _openItem;
     readonly TrayCommand _enableItem;
     readonly TrayCommand _disableItem;
+    readonly TrayCommand _exitItem;
     readonly Form _invoker;
     readonly Thread _waitThread;
     SettingsForm? _settings;
@@ -23,10 +25,10 @@ sealed class TrayApplicationContext : ApplicationContext
         _controller.BindInvoker(_invoker);
 
         var menu = new TrayMenu();
-        menu.AddCommand("打开", (_, _) => ShowSettings());
-        _enableItem = menu.AddCommand("启用", (_, _) => _controller.SetEnabled(true));
-        _disableItem = menu.AddCommand("关闭", (_, _) => _controller.SetEnabled(false));
-        menu.AddCommand("退出", (_, _) => ExitThread());
+        _openItem = menu.AddCommand(UiText.TrayOpen, (_, _) => ShowSettings());
+        _enableItem = menu.AddCommand(UiText.TrayEnable, (_, _) => _controller.SetEnabled(true));
+        _disableItem = menu.AddCommand(UiText.TrayPause, (_, _) => _controller.SetEnabled(false));
+        _exitItem = menu.AddCommand(UiText.TrayExit, (_, _) => ExitThread());
 
         _tray = new NotifyIcon
         {
@@ -36,10 +38,11 @@ sealed class TrayApplicationContext : ApplicationContext
         };
         _tray.DoubleClick += (_, _) => ShowSettings();
         _controller.Changed += UpdateTray;
+        UiText.Changed += UpdateTray;
         UpdateTray();
 
         if (!_controller.InstallHook())
-            _tray.ShowBalloonTip(3000, "mouscroller", _controller.HookError ?? "无法安装鼠标钩子。", ToolTipIcon.Warning);
+            _tray.ShowBalloonTip(3000, "mouscroller", _controller.HookError ?? UiText.HookFailed, ToolTipIcon.Warning);
 
         _waitThread = new Thread(WaitForShow)
         {
@@ -109,9 +112,13 @@ sealed class TrayApplicationContext : ApplicationContext
     {
         bool enabled = _controller.Config.Enabled;
         int count = _controller.Config.Cycle.Count;
+        _openItem.Text = UiText.TrayOpen;
+        _enableItem.Text = UiText.TrayEnable;
+        _disableItem.Text = UiText.TrayPause;
+        _exitItem.Text = UiText.TrayExit;
         _enableItem.Mark = enabled ? TrayCommand.EnabledMark : null;
         _disableItem.Mark = enabled ? null : TrayCommand.DisabledMark;
-        _tray.Text = enabled ? $"mouscroller（{count} 个窗口）" : "mouscroller（已暂停）";
+        _tray.Text = UiText.TrayTip(enabled, count);
     }
 
     protected override void ExitThreadCore()
@@ -120,6 +127,7 @@ sealed class TrayApplicationContext : ApplicationContext
         Microsoft.Win32.SystemEvents.SessionEnding -= OnSessionEnding;
         _tray.Visible = false;
         _controller.Changed -= UpdateTray;
+        UiText.Changed -= UpdateTray;
         _showEvent.Set();
         if (_waitThread.IsAlive)
             _waitThread.Join(1000);
